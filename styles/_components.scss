@@ -1,0 +1,96 @@
+.card-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.card-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.card-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.card-grid m-card,
+.stack-card {
+  height: 100%;
+}
+
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-body h2,
+.card-body h3,
+.feature-card h2,
+.feature-card h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.card-body p,
+.feature-card p,
+.lede {
+  margin: 0;
+  color: var(--mtrl-sys-color-on-surface-variant);
+}
+
+.hero__actions,
+.cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+m-tabs {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+m-card,
+.tab-panel,
+.code-block {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.docs-section {
+  margin-top: 32px;
+}
+
+.docs-section h2 {
+  margin: 0 0 14px;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+
+.tab-panel {
+  margin-top: 12px;
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .card-grid--3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .card-grid--2 {
+    grid-template-columns: 1fr;
+  }
+}

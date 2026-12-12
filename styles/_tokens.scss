@@ -1,0 +1,47 @@
+@font-face {
+  font-family: "Roboto";
+  src: url("/fonts/Roboto-latin-wght.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Roboto";
+  src: url("/fonts/Roboto-latin-wght-italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Ioskeley Mono";
+  src: url("/fonts/IoskeleyMono-Regular.latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Ioskeley Mono";
+  src: url("/fonts/IoskeleyMono-Bold.latin.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-sans: "Roboto", system-ui, sans-serif;
+  --font-mono: "Ioskeley Mono", ui-monospace, monospace;
+  --header-height: 64px;
+  --sidebar-width: 260px;
+  --layout-max: 1180px;
+  --page-pad: 32px;
+  color-scheme: dark;
+  background: var(--mtrl-sys-color-surface);
+  color: var(--mtrl-sys-color-on-surface);
+}
+
+html[data-theme-mode="light"] {
+  color-scheme: light;
+}

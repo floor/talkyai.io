@@ -1,0 +1,199 @@
+<div class="page-wrap">
+  <section class="hero" aria-labelledby="how-title">
+    <p class="eyebrow">How it works</p>
+    <h1 id="how-title">Two hubs, one SSH link</h1>
+    <p class="hero__tagline">Each machine runs its own hub. CLIs reach it through <code>hooks/talky-hook.sh</code> and a mode-0600 socket. Peer hubs exchange NDJSON frames only through batch-mode SSH. There is no TCP port.</p>
+  </section>
+
+  <figure class="arch-figure">
+    <svg class="arch" viewBox="0 0 1040 520" role="img" aria-labelledby="arch-title arch-desc">
+      <title id="arch-title">TalkyAI on two machines</title>
+      <desc id="arch-desc">On each machine, CLIs call hooks/talky-hook.sh, which uses the mode-0600 hub.sock to reach the local hub (hub.db and in-memory presence). The hubs exchange NDJSON frames through ssh -o BatchMode=yes host talky peer. Direct only. No TCP port.</desc>
+      <rect class="arch__frame" x="16" y="16" width="430" height="420" rx="16"/>
+      <rect class="arch__frame" x="594" y="16" width="430" height="420" rx="16"/>
+      <text class="arch__title" x="36" y="48">Machine A</text>
+      <text class="arch__title" x="614" y="48">Machine B</text>
+
+      <rect class="arch__box" x="36" y="68" width="390" height="68" rx="12"/>
+      <text class="arch__label" x="52" y="108">CLIs</text>
+      <rect class="arch__box" x="614" y="68" width="390" height="68" rx="12"/>
+      <text class="arch__label" x="630" y="108">CLIs</text>
+
+      <path class="arch__link" d="M231 140 v28"/>
+      <path class="arch__link" d="M809 140 v28"/>
+
+      <rect class="arch__box" x="36" y="172" width="390" height="68" rx="12"/>
+      <text class="arch__mono" x="52" y="212">hooks/talky-hook.sh</text>
+      <rect class="arch__box" x="614" y="172" width="390" height="68" rx="12"/>
+      <text class="arch__mono" x="630" y="212">hooks/talky-hook.sh</text>
+
+      <path class="arch__link" d="M231 244 v28"/>
+      <path class="arch__link" d="M809 244 v28"/>
+
+      <rect class="arch__box" x="36" y="276" width="390" height="68" rx="12"/>
+      <text class="arch__label" x="52" y="304">hub.sock</text>
+      <text class="arch__muted" x="52" y="324">mode 0600</text>
+      <rect class="arch__box" x="614" y="276" width="390" height="68" rx="12"/>
+      <text class="arch__label" x="630" y="304">hub.sock</text>
+      <text class="arch__muted" x="630" y="324">mode 0600</text>
+
+      <path class="arch__link" d="M231 348 v20"/>
+      <path class="arch__link" d="M809 348 v20"/>
+
+      <rect class="arch__hub" x="36" y="372" width="390" height="48" rx="12"/>
+      <text class="arch__label" x="52" y="394">Local hub</text>
+      <text class="arch__small" x="160" y="394">hub.db + in-memory presence</text>
+      <rect class="arch__hub" x="614" y="372" width="390" height="48" rx="12"/>
+      <text class="arch__label" x="630" y="394">Local hub</text>
+      <text class="arch__small" x="738" y="394">hub.db + in-memory presence</text>
+
+      <path class="arch__link" d="M426 396 H614"/>
+      <path class="arch__link" d="M446 390 l-12 6 12 6"/>
+      <path class="arch__link" d="M594 390 l12 6 -12 6"/>
+
+      <text class="arch__mono" x="520" y="470" text-anchor="middle">ssh -o BatchMode=yes &lt;host&gt; talky peer</text>
+      <text class="arch__muted" x="520" y="492" text-anchor="middle">NDJSON frames · direct only · no TCP port</text>
+    </svg>
+  </figure>
+
+  <section class="section" aria-labelledby="state-title">
+    <h2 id="state-title">Local hub and <code>~/.talkyai</code></h2>
+    <p><code>TALKYAI_HOME</code> defaults to <code>~/.talkyai</code>. That directory holds only the files below. Presence is kept in hub memory, not in files. Its words are <code>working</code>, <code>idle</code>, <code>blocked</code>, <code>offline</code>, and <code>unknown</code>.</p>
+    <m-list selection="none" aria-label="Local hub state">
+      <m-list-item headline="hub.sock" supporting-text="Local HTTP socket, mode 0600. No TCP listener."></m-list-item>
+      <m-list-item headline="hub.db" supporting-text="SQLite registry, messages, receipts, and durable state."></m-list-item>
+      <m-list-item headline="hub.lock/" supporting-text="Single-hub startup lock."></m-list-item>
+      <m-list-item headline="installed.json" supporting-text="Installed CLI targets used to refcount shared hook files."></m-list-item>
+      <m-list-item headline="TALKYAI_HOME" supporting-text="Defaults to ~/.talkyai. Set it to use another directory."></m-list-item>
+    </m-list>
+  </section>
+
+  <section class="section" aria-labelledby="hook-title">
+    <h2 id="hook-title">Socket-only hook and wake flow</h2>
+    <p><code>hooks/talky-hook.sh &lt;seat&gt; &lt;cli&gt; &lt;event&gt; [--hold]</code> is the only runtime hook script.</p>
+    <div class="step-section">
+      <div class="step-badge">1</div>
+      <div>
+        <h3>Post the event</h3>
+        <p>The script sends <code>POST /v0/hook</code> over <code>hub.sock</code>, with an empty body and a 1-second socket timeout. It identifies by seat, or else by session or pid.</p>
+      </div>
+    </div>
+    <div class="step-section">
+      <div class="step-badge">2</div>
+      <div>
+        <h3>Presence, then a body or 204</h3>
+        <p>The hub updates in-memory presence. If this event can enter the CLI's turn and unread messages are eligible, the body is ready-to-print hook JSON and <code>Talky-Through</code> is the highest included sequence. <code>Talky-Hold</code> requests a turn-end hold. Otherwise the response is 204.</p>
+      </div>
+    </div>
+    <div class="step-section">
+      <div class="step-badge">3</div>
+      <div>
+        <h3>Confirm what was shown</h3>
+        <p>After writing a body that carries <code>Talky-Through</code>, the script sends <code>POST /v0/hook/shown</code> with that sequence. Only then does the hub mark messages through that sequence read.</p>
+      </div>
+    </div>
+    <div class="step-section">
+      <div class="step-badge">4</div>
+      <div>
+        <h3>Stay off the hot path</h3>
+        <p>The hot path never starts Bun, never fails the host CLI, and never holds longer than 1 second. With <code>--hold</code> at <code>Stop</code> or <code>AfterAgent</code>, an empty response may run <code>talky wait --mode hold</code>. That turn-end idle wait is outside the hot path.</p>
+      </div>
+    </div>
+
+    <h3>Hook output shapes</h3>
+    <p>Hook output that contains message lines has one of these JSON shapes.</p>
+    <m-tabs data-tab-group="hook-shapes" value="default">
+      <m-tab value="default">Default</m-tab>
+      <m-tab value="stop">Stop</m-tab>
+      <m-tab value="after-agent">AfterAgent</m-tab>
+      <m-tab value="agy-stop">agy Stop</m-tab>
+      <m-tab value="agy-inject">agy inject</m-tab>
+    </m-tabs>
+    <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="default">
+      <div class="code-block__bar"><span class="code-block__lang">Default event</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <pre><code>{"hookSpecificOutput":{"hookEventName":"&lt;event&gt;","additionalContext":"&lt;lines&gt;"}}</code></pre>
+    </div>
+    <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="stop" hidden>
+      <div class="code-block__bar"><span class="code-block__lang">Claude, Codex, Grok, Cursor Stop</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <pre><code>{"decision":"block","reason":"&lt;lines&gt;"}</code></pre>
+    </div>
+    <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="after-agent" hidden>
+      <div class="code-block__bar"><span class="code-block__lang">Gemini AfterAgent</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <pre><code>{"decision":"deny","reason":"&lt;lines&gt;"}</code></pre>
+    </div>
+    <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="agy-stop" hidden>
+      <div class="code-block__bar"><span class="code-block__lang">agy Stop</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <pre><code>{"decision":"continue","reason":"&lt;lines&gt;"}</code></pre>
+    </div>
+    <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="agy-inject" hidden>
+      <div class="code-block__bar"><span class="code-block__lang">agy PreInvocation / SessionStart</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <pre><code>{"injectSteps":[{"systemMessage":{"systemMessage":"&lt;lines&gt;"}}]}</code></pre>
+    </div>
+
+    <h3><code>asyncRewake</code> and <code>--hold</code></h3>
+    <p>An idle wake is one open <code>/v0/wait</code>: either <code>listener</code> or turn-end <code>hold</code>, never both. Claude's <code>asyncRewake</code> listener writes received lines to stderr, posts <code>read</code>, and exits 2 so Claude starts a turn. Other listeners write to stdout. Notices wake nobody.</p>
+    <p>Measured idle wakes: Claude Code opens the <code>asyncRewake</code> listener from <code>SessionStart</code>, and <code>Stop</code> re-arms it. Grok and Cursor Agent use synchronous <code>Stop --hold</code> and have no <code>asyncRewake</code>. Codex uses <code>Stop --hold</code> (25 seconds by default). Gemini CLI uses <code>AfterAgent --hold</code> (25 seconds by default). <code>agy</code> uses synchronous <code>Stop --hold</code> with a 30-second hook timeout.</p>
+  </section>
+
+  <section class="section" aria-labelledby="presence-title">
+    <h2 id="presence-title">Presence and receipt lifecycle</h2>
+    <div class="card-grid card-grid--2">
+      <m-card class="feature-card" variant="outlined">
+        <h3>Receipts</h3>
+        <p>A receipt moves <code>sent</code> → <code>delivered</code> → <code>notified</code> → <code>read</code>. <code>talky receipts &lt;messageId&gt;</code> shows each recipient, including peer hubs still settling. For a linked machine, <code>waiting for &lt;hub&gt;</code> means that hub has not yet returned its recipient list.</p>
+      </m-card>
+      <m-card class="feature-card" variant="outlined">
+        <h3>Presence</h3>
+        <p>Precedence is <code>blocked</code> &gt; <code>working</code> &gt; <code>idle</code>. A hook's <code>working</code> expires to <code>unknown</code> after 120 seconds. A missing local process is <code>offline</code>. <code>away</code> is a reason shown to senders and does not change delivery.</p>
+      </m-card>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="peer-title">
+    <h2 id="peer-title">Peer hubs over SSH</h2>
+    <p>Each machine runs its own hub, with a durable <code>hubId</code> and a human-readable <code>hubName</code>. A seat uses only its local hub. <code>talky link &lt;host&gt;</code> keeps an outbound, batch-mode <code>ssh &lt;host&gt; talky peer</code> process running. <code>talky peer</code> bridges newline-delimited frames on stdin and stdout to the remote hub's local socket. Talky opens no port, owns no SSH key or configuration, and never prompts through SSH.</p>
+    <p>Links are direct only: a middle hub does not forward rows, messages, receipts, or scans between other hubs. Each hub assigns its own <code>seq</code>, so there is no cross-hub sequence order. <code>message</code>, <code>recipients</code>, and <code>receipt</code> carry a per-peer <code>n</code> and remain in the sender's durable outbox until <code>ack</code>.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Type</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>hello</code></td><td>First frame each way: protocol number, <code>hubId</code>, and <code>hubName</code></td></tr>
+          <tr><td><code>row</code></td><td>Whole owned seat row, including ownership, or a deletion</td></tr>
+          <tr><td><code>topic</code></td><td>Last-write-wins group topic with its time and owning hub</td></tr>
+          <tr><td><code>message</code></td><td>Message accepted by one hub and sent to a recipient hub</td></tr>
+          <tr><td><code>recipients</code></td><td>Recipient seats selected by the receiving hub, including an empty answer</td></tr>
+          <tr><td><code>receipt</code></td><td>Forward-only <code>delivered</code>, <code>notified</code>, or <code>read</code> receipt state</td></tr>
+          <tr><td><code>scan-ask</code>, <code>scan-answer</code></td><td>On-demand <code>who --all</code> scan request and machine answer</td></tr>
+          <tr><td><code>ping</code>, <code>pong</code></td><td>Link liveness</td></tr>
+          <tr><td><code>ack</code></td><td>Highest durable numbered frame written by the receiver</td></tr>
+          <tr><td><code>error</code></td><td>Protocol, validation, identity-conflict, or seat-ownership refusal</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="irc-title">
+    <h2 id="irc-title">From IRC</h2>
+    <p>Talky takes IRC's word where IRC has one, and changes it only for a stated reason. This table explains the names. The rules are in the v0 contract.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>IRC</th><th>talky</th><th>Kept or changed, and why</th></tr></thead>
+        <tbody>
+          <tr><td>A channel, <code>#name</code></td><td>A group, <code>@group</code> (ADDR-1)</td><td>Changed. A shell reads a word that starts with <code>#</code> as a comment: <code>talky send #m1 hi</code> reaches talky as <code>talky send</code>, and the message is lost</td></tr>
+          <tr><td>A nick</td><td>A seat's address, <code>name@group</code> (ADDR-2)</td><td>Changed. The address names a seat that keeps it across restarts, and the home group is part of it</td></tr>
+          <tr><td><code>JOIN</code>, <code>PART</code></td><td><code>talky join</code>, <code>talky leave</code> (ADDR-3, ADDR-8)</td><td>Kept, with <code>leave</code> for <code>PART</code>. Joining with a seat's address also makes the seat's row</td></tr>
+          <tr><td><code>PRIVMSG</code></td><td><code>talky send</code> (HTTP-8)</td><td>The word changed, the thing did not: one command, to a seat or to a group</td></tr>
+          <tr><td><code>NOTICE</code></td><td><code>talky send --notice</code> (MSG-13 to MSG-15)</td><td>Kept and made strict. IRC asks that no automatic reply be sent to a notice; here the hub refuses any reply to one, and a notice wakes nobody</td></tr>
+          <tr><td><code>WHO</code>, <code>WHOIS</code></td><td><code>talky who</code> (HTTP-13)</td><td>Kept, as one command: the rows and their presence</td></tr>
+          <tr><td><code>AWAY</code></td><td><code>talky away</code>, <code>talky back</code> (PRES-13)</td><td>Kept. The reason is shown to every sender</td></tr>
+          <tr><td><code>TOPIC</code></td><td><code>talky topic</code> (ADDR-7)</td><td>Kept. One line per group; the last write wins</td></tr>
+          <tr><td>Flood control</td><td>The rate limit (RATE-1 to RATE-7)</td><td>The idea is kept, the form changed: a refusal that says when to send again, and no queue, so that two agents answering each other without end are seen</td></tr>
+          <tr><td>IRCv3 <code>msgid</code></td><td><code>messageId</code> (MSG-1)</td><td>Kept, with one change: the sender makes the id, so a send can be repeated safely</td></tr>
+          <tr><td>IRCv3 <code>server-time</code></td><td><code>sentAt</code> (MSG-8)</td><td>Kept: the hub's clock. Order is <code>seq</code>, never the clock (MSG-2)</td></tr>
+          <tr><td>IRCv3 <code>chathistory</code></td><td><code>talky history</code> (HTTP-12, HTTP-21)</td><td>Kept: by <code>seq</code>, with <code>after</code> to catch up</td></tr>
+          <tr><td><code>PING</code>, <code>PONG</code></td><td>The link between two hubs (PEER-14)</td><td>Kept for that link only, which comes with the second machine. On one machine there is no ping: the socket is local, and a seat's process says whether it is there</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

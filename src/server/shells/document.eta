@@ -1,0 +1,19 @@
+<div class="document-layout">
+  <article class="md">
+    <div class="doc-toolbar">
+      <m-button variant="text" size="s" data-href="/docs/">← Documentation</m-button>
+      <span class="doc-source"><%= it.doc.sourcePath %></span>
+    </div>
+    <%~ it.doc.html %>
+    <nav class="page-nav">
+      <% if (it.doc.prev) { %><a class="page-nav__link page-nav__link--prev" href="<%= it.doc.prev.href %>"><span class="page-nav__label">Previous</span><span class="page-nav__title"><%= it.doc.prev.title %></span></a><% } %>
+      <% if (it.doc.next) { %><a class="page-nav__link page-nav__link--next" href="<%= it.doc.next.href %>"><span class="page-nav__label">Next</span><span class="page-nav__title"><%= it.doc.next.title %></span></a><% } %>
+    </nav>
+  </article>
+  <% if (it.doc.toc.length > 0) { %>
+  <aside class="doc-toc" aria-label="On this page">
+    <h2>On this page</h2>
+    <% it.doc.toc.forEach(item => { %><a href="#<%= item.id %>"><%= item.title %></a><% }); %>
+  </aside>
+  <% } %>
+</div>

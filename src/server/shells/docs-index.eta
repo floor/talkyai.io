@@ -1,0 +1,19 @@
+<div class="page-wrap">
+  <header class="page-heading">
+    <h1>Documentation</h1>
+    <p>These pages render live from the TalkyAI docs and the normative v0 specification in the TalkyAI repository.</p>
+  </header>
+  <% it.groups.forEach(group => { %>
+  <section class="docs-section">
+    <h2><%= group.label %></h2>
+    <div class="card-grid card-grid--2">
+      <% group.items.forEach(item => { %>
+      <m-card variant="outlined" headline="<%= item.title %>" subhead="<%= item.sourcePath %>">
+        <p><%= item.summary %></p>
+        <m-button slot="actions" variant="text" data-href="<%= item.href %>">Read →</m-button>
+      </m-card>
+      <% }); %>
+    </div>
+  </section>
+  <% }); %>
+</div>

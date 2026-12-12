@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="TalkyAI">
+  <title>TalkyAI</title>
+  <path fill="#1493d8" d="M5.15 3.15a1.15 1.15 0 1 1 0 2.3 1.15 1.15 0 0 1 0-2.3z"/>
+  <path fill="#1493d8" d="M4.5 5.35h1.3V8H4.5z"/>
+  <rect x="2.2" y="8" width="12.4" height="12.6" rx="2.2" fill="#1493d8"/>
+  <path fill="none" stroke="#f4fbff" stroke-width="1.35" stroke-linecap="round" d="M4.5 11.7h7.8M4.5 14.8h7.8"/>
+  <path fill="none" stroke="#1493d8" stroke-width="1.55" stroke-linecap="round" d="M16.8 8.5c1.45 1.2 1.45 4.8 0 6M19.3 6.2c2.5 2.15 2.5 8.45 0 10.6"/>
+</svg>

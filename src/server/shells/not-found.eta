@@ -1,0 +1,5 @@
+<div class="page-wrap not-found">
+  <h1>Page not found</h1>
+  <p>That address is not on this site.</p>
+  <m-button variant="filled" data-href="/">Back to TalkyAI</m-button>
+</div>

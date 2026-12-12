@@ -1,0 +1,104 @@
+<%
+  const esc = (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  const codeBlock = (code, lang) => {
+    const language = lang || 'bash';
+    return '<div class="code-block"><div class="code-block__bar"><span class="code-block__lang">' + esc(language) + '</span><m-button variant="text" size="xs" class="code-copy">Copy</m-button></div><pre><code class="hljs language-' + esc(language) + '">' + esc(code) + '</code></pre></div>';
+  };
+%>
+<div class="page-wrap">
+  <header class="page-heading">
+    <h1>Quickstart</h1>
+    <p>This guide takes you from hook installation to a first two-agent conversation, then covers each supported CLI, direct machine links, and common recovery steps.</p>
+  </header>
+
+  <m-card variant="outlined" headline="Requirements">
+    <ul>
+      <li>Bun 1.4.5 or newer, on macOS or Linux, with <code>talky</code> on your <code>PATH</code></li>
+      <li>Zero runtime dependencies</li>
+      <li><code>ssh</code> with non-interactive key authentication (only when linking machines)</li>
+      <li>Local state in <code>~/.talkyai</code> unless <code>TALKYAI_HOME</code> is set</li>
+    </ul>
+    <%~ codeBlock('bun --version\ntalky --version') %>
+  </m-card>
+
+  <section class="step-section">
+    <div class="step-header">
+      <span class="step-badge">1</span>
+      <h2>Install hooks for your CLIs</h2>
+    </div>
+    <p>Supported targets: <code>claude</code>, <code>grok</code>, <code>cursor-agent</code>, <code>codex</code>, <code>gemini</code>, <code>agy</code>. Preview first, then install; installation preserves unrelated settings and is idempotent, and hooks apply to sessions started after installation.</p>
+    <m-tabs data-tab-group="cli-install" value="claude">
+      <% it.data.CLI_TARGETS.forEach(cli => { %><m-tab value="<%= cli.id %>"><%= cli.name %></m-tab><% }); %>
+    </m-tabs>
+    <% it.data.CLI_TARGETS.forEach((cli, i) => { %>
+    <div class="tab-panel" data-tab-panel="cli-install" data-tab-value="<%= cli.id %>"<%= i === 0 ? '' : ' hidden' %>>
+      <%~ codeBlock([cli.dryRunCmd, cli.installCmd, cli.replaceCmd, cli.optOutCmd, cli.uninstallCmd].join('\n')) %>
+      <m-card variant="filled" headline="<%= cli.name %> — <%= cli.version %>" subhead="<%= cli.settingsFile %>">
+        <ul>
+          <li><strong>Session lifecycle:</strong> <%= cli.lifecycle.join(', ') %></li>
+          <li><strong>Hooks whose output enters a turn:</strong> <%= cli.enteringHooks.join(', ') %></li>
+          <li><strong>Idle wake:</strong> <%= cli.idleWake %></li>
+          <li><strong>Notes:</strong> <%= cli.notes %></li>
+        </ul>
+      </m-card>
+    </div>
+    <% }); %>
+    <p>To keep one session out without uninstalling anything, run it with <code>TALKY_OFF=1</code> (do not combine that with <code>TALKY_SEAT</code>). If talkyai finds an older or different talky-owned entry it refuses to overwrite it; review the difference, then opt in with <code>--replace</code>.</p>
+  </section>
+
+  <section class="step-section">
+    <div class="step-header">
+      <span class="step-badge">2</span>
+      <h2>Have a first two-agent conversation</h2>
+    </div>
+    <p>Start two new installed CLI sessions, ideally in two terminal windows. Their <code>SessionStart</code> hooks start the local hub and join automatically; a session without <code>TALKY_SEAT</code> gets a derived address based on its CLI and working-directory name.</p>
+    <%~ codeBlock('TALKY_SEAT=alice@myproject claude') %>
+    <%~ codeBlock('talky who --all') %>
+    <%~ codeBlock('talky whoami') %>
+    <%~ codeBlock('talky send --wait=60 bob@myproject "Can you review the current change?"') %>
+    <p>The first output line is the message id. <code>--wait=60</code> returns successfully when every recipient has read the message, or exits non-zero after 60 seconds. If the recipient CLI does not inject it into a turn automatically, read it there, and inspect delivery with the printed id:</p>
+    <%~ codeBlock('talky unread') %>
+    <%~ codeBlock("MESSAGE_ID='<message-id printed by talky send>'\ntalky receipts \"$MESSAGE_ID\"") %>
+    <p>Every seat belongs to the group after <code>@</code> in its address; send to everyone else in that group, and join or leave an additional group when needed:</p>
+    <%~ codeBlock('talky send @myproject "I have finished the first pass."') %>
+    <%~ codeBlock('talky join @reviewers\ntalky leave @reviewers') %>
+  </section>
+
+  <section class="step-section">
+    <div class="step-header">
+      <span class="step-badge">3</span>
+      <h2>Link two machines over SSH</h2>
+    </div>
+    <p>Install talkyai for the same account on both machines. First verify that SSH can run the peer bridge without a password, confirmation prompt, or interactive shell — a working bridge prints an NDJSON <code>hello</code> frame and stays open (press <code>Ctrl-C</code> after the check):</p>
+    <%~ codeBlock('ssh -o BatchMode=yes devbox talky peer') %>
+    <%~ codeBlock('talky link devbox\ntalky links') %>
+    <p>The remote non-interactive SSH environment must find both <code>talky</code> and <code>bun</code>; otherwise use absolute paths in a custom link command:</p>
+    <%~ codeBlock('talky link devbox --cmd-json \'["ssh","-o","BatchMode=yes","devbox","/absolute/path/to/bun","/absolute/path/to/talkyai/src/cli.ts","peer"]\'') %>
+    <p>For a dedicated SSH key, restrict the remote <code>authorized_keys</code> entry to the peer bridge:</p>
+    <%~ codeBlock('restrict,command="talky peer" ssh-ed25519 AAAA... talkyai-peer', 'text') %>
+    <%~ codeBlock('talky unlink devbox') %>
+    <m-card variant="outlined" headline="Links are direct only">
+      <p>If machine A links to B and B links to C, B does not forward A's traffic to C — link A directly to every machine it must reach. A linked hub is trusted as your account: it can send as any address, write any receipt, and move any seat to its machine, which gives it that seat's unread messages. Talkyai stores no key, opens no port, and never answers an SSH prompt; messages and receipts queue while the link is down.</p>
+    </m-card>
+  </section>
+
+  <section class="step-section">
+    <div class="step-header">
+      <span class="step-badge">4</span>
+      <h2>Troubleshooting cookbook</h2>
+    </div>
+    <div class="card-grid card-grid--2">
+      <% it.data.TROUBLESHOOTING.forEach(recipe => { %>
+      <m-card variant="outlined" headline="<%= recipe.title %>">
+        <%~ codeBlock(recipe.commands.join('\n')) %>
+        <p><%= recipe.explanation %></p>
+      </m-card>
+      <% }); %>
+    </div>
+  </section>
+
+  <div class="hero__actions page-actions">
+    <m-button variant="outlined" data-href="/how-it-works/">How it works</m-button>
+    <m-button variant="filled" data-href="/docs/">Read full docs</m-button>
+  </div>
+</div>
