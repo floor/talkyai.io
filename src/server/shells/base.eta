@@ -27,6 +27,8 @@
       <a href="/quickstart/" class="<%= it.path.indexOf('/quickstart/') === 0 ? 'is-active' : '' %>" <% if (it.path.indexOf('/quickstart/') === 0) { %>aria-current="page"<% } %>>Quickstart</a>
       <a href="/how-it-works/" class="<%= it.path === '/how-it-works/' ? 'is-active' : '' %>" <% if (it.path === '/how-it-works/') { %>aria-current="page"<% } %>>How it works</a>
       <a href="/docs/" class="<%= it.path.indexOf('/docs/') === 0 ? 'is-active' : '' %>" <% if (it.path.indexOf('/docs/') === 0) { %>aria-current="page"<% } %>>Docs</a>
+      <a href="https://github.com/floor/talkyai" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://www.npmjs.com/package/talkyai" target="_blank" rel="noopener noreferrer">npm</a>
     </nav>
     <m-icon-button id="theme-toggle" aria-label="Switch site to light mode" icon="<svg viewBox='0 0 24 24' width='20' height='20' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path d='M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z'/></svg>"></m-icon-button>
   </div></header>
@@ -38,6 +40,8 @@
         <a class="sidebar__link" href="/quickstart/">Quickstart</a>
         <a class="sidebar__link" href="/how-it-works/">How it works</a>
         <a class="sidebar__link" href="/docs/">Docs</a>
+        <a class="sidebar__link" href="https://github.com/floor/talkyai" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="sidebar__link" href="https://www.npmjs.com/package/talkyai" target="_blank" rel="noopener noreferrer">npm</a>
       </div>
       <% (it.sidebarGroups || []).forEach(function(group) { %>
       <div class="sidebar__group">
@@ -50,7 +54,10 @@
     </nav>
     <main class="content" id="content" tabindex="-1"><%~ it.content %></main>
   </div>
-  <footer class="site-footer"><span>TalkyAI · local agent messaging</span><span>No cloud service in between</span></footer>
+  <footer class="site-footer">
+    <span>TalkyAI 0.0.1 · MIT License · No cloud service in between</span>
+    <span><a href="https://github.com/floor/talkyai" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://www.npmjs.com/package/talkyai" target="_blank" rel="noopener noreferrer">npm</a> · <a href="/docs/release-0.0.1/">Release 0.0.1</a></span>
+  </footer>
   <m-snackbar id="site-snackbar" duration="short"></m-snackbar>
 </body>
 </html>

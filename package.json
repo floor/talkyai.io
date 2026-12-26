@@ -1,6 +1,6 @@
 {
   "name": "talkyai.io",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,7 +13,8 @@
     "eta": "4.5.1",
     "highlight.js": "11.11.1",
     "marked": "17.0.2",
-    "material": "3.18.0"
+    "material": "3.23.9",
+    "talkyai": "0.0.1"
   },
   "devDependencies": {
     "@types/bun": "1.3.10",

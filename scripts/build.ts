@@ -35,7 +35,7 @@ await cp(resolve(mtrlDist, 'styles'), resolve(materialOut, 'styles'), { recursiv
 await cp(resolve(mtrlDist, 'themes'), resolve(materialOut, 'themes'), { recursive: true });
 await mkdir(resolve(materialOut, 'elements'), { recursive: true });
 await cp(resolve(mtrlDist, 'elements/preupgrade.css'), resolve(materialOut, 'elements/preupgrade.css'));
-// material 3.18 dropped the ocean stylesheet. The site still sets data-theme="ocean".
+// Keep the site's ocean theme when the material package omits it.
 const oceanOut = resolve(materialOut, 'themes/ocean.css');
 if (!existsSync(oceanOut)) await cp(resolve(root, 'styles/themes/ocean.css'), oceanOut);
 

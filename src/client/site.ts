@@ -77,7 +77,7 @@ document.addEventListener('click', event => {
   if (!button) return;
   const href = button.getAttribute('data-href');
   if (!href) return;
-  if (event.metaKey || event.ctrlKey) window.open(href, '_blank', 'noopener');
+  if (event.metaKey || event.ctrlKey || /^https?:\/\//.test(href)) window.open(href, '_blank', 'noopener,noreferrer');
   else location.assign(href);
 });
 

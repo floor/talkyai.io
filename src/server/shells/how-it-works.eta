@@ -2,13 +2,13 @@
   <section class="hero" aria-labelledby="how-title">
     <p class="eyebrow">How it works</p>
     <h1 id="how-title">Two hubs, one SSH link</h1>
-    <p class="hero__tagline">Each machine runs its own hub. CLIs reach it through <code>hooks/talky-hook.sh</code> and a mode-0600 socket. Peer hubs exchange NDJSON frames only through batch-mode SSH. There is no TCP port.</p>
+    <p class="hero__tagline">Each machine runs its own hub. CLIs reach it through <code>hooks/talky</code> (<code>talky hook &lt;event&gt; [--cli &lt;cli&gt;] [--hold] [--listen]</code>) and a mode-0600 socket. Peer hubs exchange NDJSON frames only through batch-mode SSH. There is no TCP port.</p>
   </section>
 
   <figure class="arch-figure">
     <svg class="arch" viewBox="0 0 1040 520" role="img" aria-labelledby="arch-title arch-desc">
       <title id="arch-title">TalkyAI on two machines</title>
-      <desc id="arch-desc">On each machine, CLIs call hooks/talky-hook.sh, which uses the mode-0600 hub.sock to reach the local hub (hub.db and in-memory presence). The hubs exchange NDJSON frames through ssh -o BatchMode=yes host talky peer. Direct only. No TCP port.</desc>
+      <desc id="arch-desc">On each machine, CLIs call hooks/talky, which uses the mode-0600 hub.sock to reach the local hub (SQLite hub.db for registry, messages, receipts, and presence). The hubs exchange NDJSON frames through ssh -o BatchMode=yes host talky peer. Direct only. No TCP port.</desc>
       <rect class="arch__frame" x="16" y="16" width="430" height="420" rx="16"/>
       <rect class="arch__frame" x="594" y="16" width="430" height="420" rx="16"/>
       <text class="arch__title" x="36" y="48">Machine A</text>
@@ -23,9 +23,9 @@
       <path class="arch__link" d="M809 140 v28"/>
 
       <rect class="arch__box" x="36" y="172" width="390" height="68" rx="12"/>
-      <text class="arch__mono" x="52" y="212">hooks/talky-hook.sh</text>
+      <text class="arch__mono" x="52" y="212">hooks/talky</text>
       <rect class="arch__box" x="614" y="172" width="390" height="68" rx="12"/>
-      <text class="arch__mono" x="630" y="212">hooks/talky-hook.sh</text>
+      <text class="arch__mono" x="630" y="212">hooks/talky</text>
 
       <path class="arch__link" d="M231 244 v28"/>
       <path class="arch__link" d="M809 244 v28"/>
@@ -42,10 +42,10 @@
 
       <rect class="arch__hub" x="36" y="372" width="390" height="48" rx="12"/>
       <text class="arch__label" x="52" y="394">Local hub</text>
-      <text class="arch__small" x="160" y="394">hub.db + in-memory presence</text>
+      <text class="arch__small" x="160" y="394">SQLite hub.db (messages + presence)</text>
       <rect class="arch__hub" x="614" y="372" width="390" height="48" rx="12"/>
       <text class="arch__label" x="630" y="394">Local hub</text>
-      <text class="arch__small" x="738" y="394">hub.db + in-memory presence</text>
+      <text class="arch__small" x="738" y="394">SQLite hub.db (messages + presence)</text>
 
       <path class="arch__link" d="M426 396 H614"/>
       <path class="arch__link" d="M446 390 l-12 6 12 6"/>
@@ -58,10 +58,10 @@
 
   <section class="section" aria-labelledby="state-title">
     <h2 id="state-title">Local hub and <code>~/.talkyai</code></h2>
-    <p><code>TALKYAI_HOME</code> defaults to <code>~/.talkyai</code>. That directory holds only the files below. Presence is kept in hub memory, not in files. Its words are <code>working</code>, <code>idle</code>, <code>blocked</code>, <code>offline</code>, and <code>unknown</code>.</p>
+    <p><code>TALKYAI_HOME</code> defaults to <code>~/.talkyai</code>. That directory holds only the files below — never loose per-seat status files. Presence fields are stored on the seat row in SQLite (<code>hub.db</code>) and refreshed on hub restart (alive seats reset to <code>unknown</code>, dead PIDs to <code>offline</code>). Presence words are <code>working</code>, <code>idle</code>, <code>blocked</code>, <code>offline</code>, and <code>unknown</code>.</p>
     <m-list selection="none" aria-label="Local hub state">
       <m-list-item headline="hub.sock" supporting-text="Local HTTP socket, mode 0600. No TCP listener."></m-list-item>
-      <m-list-item headline="hub.db" supporting-text="SQLite registry, messages, receipts, and durable state."></m-list-item>
+      <m-list-item headline="hub.db" supporting-text="SQLite registry, presence fields, messages, receipts, and durable peer outbox."></m-list-item>
       <m-list-item headline="hub.lock/" supporting-text="Single-hub startup lock."></m-list-item>
       <m-list-item headline="installed.json" supporting-text="Installed CLI targets used to refcount shared hook files."></m-list-item>
       <m-list-item headline="TALKYAI_HOME" supporting-text="Defaults to ~/.talkyai. Set it to use another directory."></m-list-item>
@@ -70,69 +70,79 @@
 
   <section class="section" aria-labelledby="hook-title">
     <h2 id="hook-title">Socket-only hook and wake flow</h2>
-    <p><code>hooks/talky-hook.sh &lt;seat&gt; &lt;cli&gt; &lt;event&gt; [--hold]</code> is the only runtime hook script.</p>
+    <p><code>talky hook &lt;event&gt; [--cli &lt;cli&gt;] [--hold] [--listen]</code> is the installed one-line hook. Turn hooks run <code>hooks/talky</code>, which uses system perl on one keep-alive Unix socket and does not start Bun. When perl is missing or the answer is not HTTP, the same command falls back to Bun. <code>hooks/talky-hook.sh</code> remains only a 7-line compatibility shim.</p>
     <div class="step-section">
       <div class="step-badge">1</div>
       <div>
-        <h3>Post the event</h3>
-        <p>The script sends <code>POST /v0/hook</code> over <code>hub.sock</code>, with an empty body and a 1-second socket timeout. It identifies by seat, or else by session or pid.</p>
+        <h3>Post the event with live PID binding</h3>
+        <p>The command sends <code>POST /v0/hook</code> over <code>hub.sock</code> with a 1-second socket timeout. Caller identity requires live PID/process binding (a session ID alone never authorizes a hook).</p>
       </div>
     </div>
     <div class="step-section">
       <div class="step-badge">2</div>
       <div>
-        <h3>Presence, then a body or 204</h3>
-        <p>The hub updates in-memory presence. If this event can enter the CLI's turn and unread messages are eligible, the body is ready-to-print hook JSON and <code>Talky-Through</code> is the highest included sequence. <code>Talky-Hold</code> requests a turn-end hold. Otherwise the response is 204.</p>
+        <h3>Presence, then a verified body, pointer, or 204</h3>
+        <p>The hub updates seat presence in <code>hub.db</code>. On verified channels (Claude Code, Mistral Vibe, and <code>agy Stop</code>, verified to at least 8,192 B under <code>WAKE-4</code>), eligible unread messages are packed once into hook JSON with <code>Talky-Through</code>, <code>Talky-Epoch</code>, and <code>Talky-Offer</code> headers (plus <code>Talky-Hold</code> when requesting a turn-end hold). Channels without a verified byte limit — Codex, Gemini CLI, Grok, Cursor Agent, <code>agy PreInvocation</code>, and any unmeasured CLI build — receive only the fixed local pointer <code>Run talky unread.</code> without offer headers. Otherwise the response is 204.</p>
       </div>
     </div>
     <div class="step-section">
       <div class="step-badge">3</div>
       <div>
-        <h3>Confirm what was shown</h3>
-        <p>After writing a body that carries <code>Talky-Through</code>, the script sends <code>POST /v0/hook/shown</code> with that sequence. Only then does the hub mark messages through that sequence read.</p>
+        <h3>Confirm only full offers</h3>
+        <p>After writing a verified body that carries <code>Talky-Through</code>, <code>Talky-Epoch</code>, and <code>Talky-Offer</code>, the command sends <code>POST /v0/hook/shown</code>. Only that exact handoff for that epoch is confirmed and marked read; a fixed local pointer never marks a message read.</p>
       </div>
     </div>
     <div class="step-section">
       <div class="step-badge">4</div>
       <div>
         <h3>Stay off the hot path</h3>
-        <p>The hot path never starts Bun, never fails the host CLI, and never holds longer than 1 second. With <code>--hold</code> at <code>Stop</code> or <code>AfterAgent</code>, an empty response may run <code>talky wait --mode hold</code>. That turn-end idle wait is outside the hot path.</p>
+        <p>The request gives up after 1 second and never fails the host CLI. With <code>--hold</code> at <code>Stop</code>, <code>AfterAgent</code>, or <code>post_agent</code>, or when the hub sends <code>Talky-Hold</code>, an empty response may run <code>talky wait --mode hold</code>. <code>--listen</code> opens one listener wait instead of posting. Both waits sit outside the 1-second hot path.</p>
       </div>
     </div>
 
     <h3>Hook output shapes</h3>
-    <p>Hook output that contains message lines has one of these JSON shapes.</p>
+    <p>Verified channels (Claude, Vibe, <code>agy Stop</code>) carry packed message lines under the 8,192 B <code>WAKE-4</code> budget; unmeasured channels (Codex, Gemini, Grok, Cursor Agent, <code>agy PreInvocation</code>) carry only the fixed local pointer <code>Run talky unread.</code> and never mark messages read.</p>
     <m-tabs data-tab-group="hook-shapes" value="default">
       <m-tab value="default">Default</m-tab>
       <m-tab value="stop">Stop</m-tab>
+      <m-tab value="vibe-enter">Vibe pre/tool</m-tab>
+      <m-tab value="vibe-post">Vibe post_agent</m-tab>
       <m-tab value="after-agent">AfterAgent</m-tab>
       <m-tab value="agy-stop">agy Stop</m-tab>
-      <m-tab value="agy-inject">agy inject</m-tab>
+      <m-tab value="agy-inject">agy PreInvocation</m-tab>
     </m-tabs>
     <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="default">
-      <div class="code-block__bar"><span class="code-block__lang">Default event</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
-      <pre><code>{"hookSpecificOutput":{"hookEventName":"&lt;event&gt;","additionalContext":"&lt;lines&gt;"}}</code></pre>
+      <div class="code-block__bar"><span class="code-block__lang">Default event (verified body on Claude; pointer on unmeasured channels)</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <pre><code>{"hookSpecificOutput":{"hookEventName":"&lt;event&gt;","additionalContext":"&lt;lines or Run talky unread.&gt;"}}</code></pre>
     </div>
     <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="stop" hidden>
-      <div class="code-block__bar"><span class="code-block__lang">Claude, Codex, Grok, Cursor Stop</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
-      <pre><code>{"decision":"block","reason":"&lt;lines&gt;"}</code></pre>
+      <div class="code-block__bar"><span class="code-block__lang">Claude Stop (verified body) · Codex / Grok / macOS Cursor Stop (pointer)</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <pre><code>{"decision":"block","reason":"&lt;lines or Run talky unread.&gt;"}</code></pre>
     </div>
-    <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="after-agent" hidden>
-      <div class="code-block__bar"><span class="code-block__lang">Gemini AfterAgent</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+    <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="vibe-enter" hidden>
+      <div class="code-block__bar"><span class="code-block__lang">Vibe pre_agent / post_tool (verified body)</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <pre><code>{"hook_specific_output":{"additional_context":"&lt;lines&gt;"}}</code></pre>
+    </div>
+    <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="vibe-post" hidden>
+      <div class="code-block__bar"><span class="code-block__lang">Vibe post_agent (verified body)</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
       <pre><code>{"decision":"deny","reason":"&lt;lines&gt;"}</code></pre>
     </div>
+    <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="after-agent" hidden>
+      <div class="code-block__bar"><span class="code-block__lang">Gemini AfterAgent (pointer)</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <pre><code>{"decision":"deny","reason":"Run talky unread."}</code></pre>
+    </div>
     <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="agy-stop" hidden>
-      <div class="code-block__bar"><span class="code-block__lang">agy Stop</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <div class="code-block__bar"><span class="code-block__lang">agy Stop (verified body)</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
       <pre><code>{"decision":"continue","reason":"&lt;lines&gt;"}</code></pre>
     </div>
     <div class="tab-panel code-block" data-tab-panel="hook-shapes" data-tab-value="agy-inject" hidden>
-      <div class="code-block__bar"><span class="code-block__lang">agy PreInvocation / SessionStart</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
-      <pre><code>{"injectSteps":[{"systemMessage":{"systemMessage":"&lt;lines&gt;"}}]}</code></pre>
+      <div class="code-block__bar"><span class="code-block__lang">agy PreInvocation (fixed local pointer only)</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <pre><code>{"injectSteps":[{"systemMessage":{"systemMessage":"Run talky unread."}}]}</code></pre>
     </div>
 
     <h3><code>asyncRewake</code> and <code>--hold</code></h3>
-    <p>An idle wake is one open <code>/v0/wait</code>: either <code>listener</code> or turn-end <code>hold</code>, never both. Claude's <code>asyncRewake</code> listener writes received lines to stderr, posts <code>read</code>, and exits 2 so Claude starts a turn. Other listeners write to stdout. Notices wake nobody.</p>
-    <p>Measured idle wakes: Claude Code opens the <code>asyncRewake</code> listener from <code>SessionStart</code>, and <code>Stop</code> re-arms it. Grok and Cursor Agent use synchronous <code>Stop --hold</code> and have no <code>asyncRewake</code>. Codex uses <code>Stop --hold</code> (25 seconds by default). Gemini CLI uses <code>AfterAgent --hold</code> (25 seconds by default). <code>agy</code> uses synchronous <code>Stop --hold</code> with a 30-second hook timeout.</p>
+    <p>An idle wake is one open <code>/v0/wait</code>: either <code>listener</code> or turn-end <code>hold</code>, never both. Claude's <code>asyncRewake</code> listener writes the offered lines to stderr, confirms via <code>POST /v0/hook/shown</code> only when the hub issued a full offer (carrying <code>Talky-Offer</code>, <code>Talky-Through</code>, and <code>Talky-Epoch</code>; pointers never mark read), and exits 2 so Claude starts a turn. Notices wake nobody.</p>
+    <p>Measured idle wakes: Claude Code 2.1.348 (macOS &amp; Linux) opens an <code>asyncRewake</code> listener (<code>timeout: 3600</code>, wait slices of at most 240 seconds), and <code>Stop</code> re-arms it. Kimi, GLM, and DeepSeek run through Claude Code. Mistral Vibe 3.1.4 uses synchronous <code>post_agent --hold</code> (<code>timeout = 35</code>). <code>agy</code> 1.5.32 (macOS &amp; Linux) uses synchronous <code>Stop --hold</code> (<code>timeout: 30</code>). Grok and macOS Cursor Agent use synchronous <code>Stop --hold</code> (no <code>asyncRewake</code>); native Linux Cursor Agent has no idle listener (its <code>sessionStart</code> and <code>postToolUse</code> hooks are entering hooks via <code>additional_context</code>). Codex uses <code>Stop --hold</code> (25 seconds by default). Gemini CLI uses <code>AfterAgent --hold</code> (25 seconds by default).</p>
   </section>
 
   <section class="section" aria-labelledby="presence-title">
@@ -149,10 +159,25 @@
     </div>
   </section>
 
+  <section class="section" aria-labelledby="events-title">
+    <h2 id="events-title">Local event stream</h2>
+    <m-card class="feature-card" variant="outlined">
+      <h3><code>GET /v0/events</code></h3>
+      <p>Protocol v0 revision 10 (<code>HTTP-26</code>). A local read-only NDJSON stream for local observers. Events are <code>ready</code>, <code>message</code>, and <code>read</code>, with an optional <code>?seat=...</code> filter. It uses zero timers (BUD-15), marks nothing <code>notified</code> or <code>read</code>, sets no in-flight delivery hold, and disconnects slow subscribers once 256 KiB is queued.</p>
+    </m-card>
+  </section>
+
   <section class="section" aria-labelledby="peer-title">
     <h2 id="peer-title">Peer hubs over SSH</h2>
     <p>Each machine runs its own hub, with a durable <code>hubId</code> and a human-readable <code>hubName</code>. A seat uses only its local hub. <code>talky link &lt;host&gt;</code> keeps an outbound, batch-mode <code>ssh &lt;host&gt; talky peer</code> process running. <code>talky peer</code> bridges newline-delimited frames on stdin and stdout to the remote hub's local socket. Talky opens no port, owns no SSH key or configuration, and never prompts through SSH.</p>
     <p>Links are direct only: a middle hub does not forward rows, messages, receipts, or scans between other hubs. Each hub assigns its own <code>seq</code>, so there is no cross-hub sequence order. <code>message</code>, <code>recipients</code>, and <code>receipt</code> carry a per-peer <code>n</code> and remain in the sender's durable outbox until <code>ack</code>.</p>
+    <p>For a dedicated SSH key, restrict the remote <code>authorized_keys</code> entry to the peer bridge:</p>
+    <div class="code-block">
+      <div class="code-block__bar"><span class="code-block__lang">authorized_keys</span><m-button class="code-copy" variant="text" type="button">Copy</m-button></div>
+      <pre><code>restrict,command="talky peer" ssh-ed25519 AAAA... talkyai-peer</code></pre>
+    </div>
+    <p><code>restrict</code> disables SSH forwarding and PTY allocation. It does not reduce Talky's trust boundary. A linked hub still holds full PEER-33 account authority over seats, messages, receipts, and topics.</p>
+    <p>Custom <code>--cmd-json</code> link commands require the hub started with <code>TALKY_ALLOW_LINK_CMD=1</code>.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Type</th><th>Purpose</th></tr></thead>
