@@ -1,6 +1,7 @@
 import { Eta } from 'eta';
 import { existsSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
+import type { DocGroup } from './src/server/docs';
 
 const root = resolve(import.meta.dir);
 const eta = new Eta({ views: resolve(root, 'src/server/shells'), cache: process.env.NODE_ENV === 'production' });
@@ -17,11 +18,9 @@ const mime: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-type SidebarItem = { name: string; href: string };
-type SidebarGroup = { label: string; items: SidebarItem[] };
 type DocsModule = {
-  DOC_GROUPS?: SidebarGroup[];
-  DOC_LIST?: unknown;
+  DOC_GROUPS?: DocGroup[];
+  renderDocsNavigation?: (path: string) => string;
   renderDoc?: (slug: string) => unknown;
 };
 type TalkyaiData = {
@@ -52,13 +51,13 @@ const html = (body: string, status = 200) => new Response(body, {
   headers: { ...commonHeaders, 'Content-Type': 'text/html; charset=utf-8' },
 });
 
-function page(path: string, title: string, description: string, template: string, data: Record<string, unknown> = {}, noSidebar = false, sidebarGroups: SidebarGroup[] = [], status = 200) {
+function page(path: string, title: string, description: string, template: string, data: Record<string, unknown> = {}, noSidebar = false, docsNavigation = '', status = 200) {
   const content = eta.render(template, data);
-  return html(eta.render('base', { path, title, description, content, noSidebar, sidebarGroups }), status);
+  return html(eta.render('base', { path, title, description, content, noSidebar, docsNavigation }), status);
 }
 
 function notFound(path: string) {
-  return page(path, 'Page not found — TalkyAI', 'This page could not be found.', 'not-found', {}, true, [], 404);
+  return page(path, 'Page not found — TalkyAI', 'This page could not be found.', 'not-found', {}, true, '', 404);
 }
 
 function docTitle(doc: unknown, fallback: string) {
@@ -112,15 +111,16 @@ export async function handleRequest(request: Request): Promise<Response> {
     const indexTemplate = resolve(root, 'src/server/shells/docs-index.eta');
     const docTemplate = resolve(root, 'src/server/shells/document.eta');
     const groups = docs?.DOC_GROUPS ?? [];
+    const navigation = docs?.renderDocsNavigation?.(path) ?? '';
     if (path === '/docs/') {
       response = existsSync(indexTemplate)
-        ? page(path, 'Docs — TalkyAI', 'TalkyAI documentation.', 'docs-index', { groups: docs?.DOC_GROUPS ?? [] }, false, groups)
+        ? page(path, 'Docs — TalkyAI', 'TalkyAI documentation.', 'docs-index', { groups }, false, navigation)
         : notFound(path);
     } else {
       const slug = path.slice('/docs/'.length, -1);
       const doc = docs?.renderDoc?.(slug) ?? null;
       response = doc && existsSync(docTemplate)
-        ? page(path, docTitle(doc, 'Docs — TalkyAI'), docDescription(doc, 'TalkyAI documentation.'), 'document', { doc }, false, groups)
+        ? page(path, docTitle(doc, 'Docs — TalkyAI'), docDescription(doc, 'TalkyAI documentation.'), 'document', { doc }, false, navigation)
         : notFound(path);
     }
   } else {
