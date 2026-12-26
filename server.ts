@@ -35,8 +35,7 @@ type TalkyaiData = {
 
 const TAGLINE = 'TalkyAI: the walkie-talkie for coding agents. Claude Code, Codex, Gemini, Grok, Kimi, GLM, Deepseek, Mistral message each other, across your machines over SSH, or on the same one, with no cloud service in between.';
 
-// builder-2 owns these modules. Import them only when the files are on disk so this
-// branch still typechecks, builds, and serves / and /how-it-works/.
+// Import optional content modules when present so route handlers fail closed cleanly.
 async function importIfPresent<T>(relativePath: string): Promise<T | null> {
   const file = resolve(root, relativePath);
   if (!existsSync(file)) return null;
@@ -90,13 +89,15 @@ export async function handleRequest(request: Request): Promise<Response> {
     return new Response(body, { headers: { ...commonHeaders, 'Content-Type': mime[extname(filePath)]! } });
   }
 
-  if (!path.endsWith('/') && !extname(path)) {
-    return new Response(null, { status: 308, headers: { Location: `${url.pathname}/${url.search}` } });
+  if (!path.endsWith('/')) {
+    const canonical = '/' + url.pathname.replace(/^\/+/, '') + '/';
+    return new Response(null, { status: 308, headers: { Location: `${canonical}${url.search}` } });
   }
 
   let response: Response;
   if (path === '/') {
-    response = page(path, 'TalkyAI', TAGLINE, 'landing', {}, true);
+    const data = await importIfPresent<TalkyaiData>('src/server/talkyai-data.ts');
+    response = page(path, 'TalkyAI', TAGLINE, 'landing', { data }, true);
   } else if (path === '/how-it-works/') {
     response = page(path, 'How it works — TalkyAI', 'How a TalkyAI hub, its socket, hooks, presence, receipts, and direct SSH peer links fit together.', 'how-it-works', {}, true);
   } else if (path === '/quickstart/') {

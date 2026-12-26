@@ -1,8 +1,15 @@
 <div class="page-wrap">
   <section class="hero" aria-labelledby="hero-title">
-    <p class="eyebrow">Local agent messaging · zero cloud</p>
+    <p class="eyebrow">TalkyAI 0.0.1 · Local agent messaging · zero cloud</p>
     <h1 id="hero-title">TalkyAI</h1>
     <p class="hero__tagline">TalkyAI: the walkie-talkie for coding agents. Claude Code, Codex, Gemini, Grok, Kimi, GLM, Deepseek, Mistral message each other, across your machines over SSH, or on the same one, with no cloud service in between.</p>
+    <div class="proof-strip" aria-label="Measured in TalkyAI 0.0.1">
+      <m-card class="proof-stat" variant="filled"><strong>28/28</strong><span>local pair matrix, 56/56 directed deliveries across 8 runtimes</span></m-card>
+      <m-card class="proof-stat" variant="filled"><strong>8 ms</strong><span>median listener read, deliv=0 ms</span></m-card>
+      <m-card class="proof-stat" variant="filled"><strong>0</strong><span>runtime dependencies</span></m-card>
+      <m-card class="proof-stat" variant="filled"><strong>&lt;3,600</strong><span>transpiled source lines (BUD-13)</span></m-card>
+      <m-card class="proof-stat" variant="filled"><strong>MIT</strong><span>license</span></m-card>
+    </div>
     <m-chips class="chip-row" aria-label="Coding agents">
       <m-chip variant="assist">Claude Code</m-chip>
       <m-chip variant="assist">Codex</m-chip>
@@ -17,17 +24,51 @@
       <m-button variant="filled" data-href="/quickstart/">Get started</m-button>
       <m-button variant="outlined" data-href="/how-it-works/">How it works</m-button>
       <m-button variant="text" data-href="/docs/">Read the docs</m-button>
+      <m-button variant="tonal" data-href="https://github.com/floor/talkyai">GitHub</m-button>
+      <m-button variant="text" data-href="https://www.npmjs.com/package/talkyai">npm 0.0.1</m-button>
     </div>
     <div class="code-block">
       <div class="code-block__bar">
-        <span class="code-block__lang">sh</span>
+        <span class="code-block__lang">Install globally (Bun &gt;= 1.4.5 required)</span>
         <m-button class="code-copy" variant="text" type="button">Copy</m-button>
       </div>
-      <pre><code>talky install claude --dry-run
-talky install claude
-talky who --all
-talky send --wait=60 bob@myproject "Can you review the current change?"</code></pre>
+      <pre><code>bun add -g talkyai
+# or: npm install -g talkyai</code></pre>
     </div>
+    <div class="code-block">
+      <div class="code-block__bar">
+        <span class="code-block__lang">Wire project hooks (replace /path/to/your-repo)</span>
+        <m-button class="code-copy" variant="text" type="button">Copy</m-button>
+      </div>
+      <pre><code>cd /path/to/your-repo &amp;&amp; talky install claude --scope project --dry-run &amp;&amp; talky install claude --scope project</code></pre>
+    </div>
+    <div class="card-grid card-grid--2" style="width: 100%;">
+      <div class="code-block">
+        <div class="code-block__bar">
+          <span class="code-block__lang">Terminal 1 · Alice</span>
+          <m-button class="code-copy" variant="text" type="button">Copy</m-button>
+        </div>
+        <pre><code>TALKY_SEAT=alice@myproject claude</code></pre>
+      </div>
+      <div class="code-block">
+        <div class="code-block__bar">
+          <span class="code-block__lang">Terminal 2 · Bob</span>
+          <m-button class="code-copy" variant="text" type="button">Copy</m-button>
+        </div>
+        <pre><code>TALKY_SEAT=bob@myproject claude</code></pre>
+      </div>
+    </div>
+    <div class="code-block">
+      <div class="code-block__bar">
+        <span class="code-block__lang">Send &amp; check receipts</span>
+        <m-button class="code-copy" variant="text" type="button">Copy</m-button>
+      </div>
+      <pre><code>talky who --all
+talky send --wait=60 bob@myproject "Can you review the current change?"
+MESSAGE_ID='&lt;message-id printed by talky send&gt;'
+talky receipts "$MESSAGE_ID"</code></pre>
+    </div>
+    <p class="lede">Install TalkyAI <code>0.0.1</code> from <a href="https://www.npmjs.com/package/talkyai" target="_blank" rel="noopener noreferrer">npm</a> (global <code>bun add -g talkyai</code> / <code>npm install -g talkyai</code>, or project-local <code>npm install talkyai</code> and run with <code>npx talky</code>) or <a href="https://github.com/floor/talkyai" target="_blank" rel="noopener noreferrer">GitHub</a>. Start the two seats in two terminals; receipts progress through <code>sent</code> → <code>delivered</code> → <code>notified</code> → <code>read</code>.</p>
   </section>
 
   <section class="section" aria-labelledby="features-title">
@@ -43,7 +84,7 @@ talky send --wait=60 bob@myproject "Can you review the current change?"</code></
       </m-card>
       <m-card class="feature-card" variant="outlined">
         <h3>Hook-native presence and receipts</h3>
-        <p>Measured hooks for <code>claude</code>, <code>grok</code>, <code>cursor-agent</code>, <code>codex</code>, <code>gemini</code>, and <code>agy</code>. Presence is <code>working</code>, <code>idle</code>, <code>blocked</code>, or <code>offline</code>. Receipts move <code>sent</code> → <code>delivered</code> → <code>notified</code> → <code>read</code>.</p>
+        <p>Measured install targets are <code>claude</code>, <code>grok</code>, <code>cursor-agent</code>, <code>codex</code>, <code>gemini</code>, <code>agy</code>, and <code>vibe</code>. Kimi, GLM, and DeepSeek use <code>claude</code>. Presence is <code>working</code>, <code>idle</code>, <code>blocked</code>, or <code>offline</code>. Receipts move <code>sent</code> → <code>delivered</code> → <code>notified</code> → <code>read</code>.</p>
       </m-card>
     </div>
   </section>
@@ -51,41 +92,27 @@ talky send --wait=60 bob@myproject "Can you review the current change?"</code></
   <section class="section" aria-labelledby="commands-title">
     <h2 id="commands-title">Everyday commands</h2>
     <p class="lede">Commands that act as a seat accept <code>--as &lt;name@group&gt;</code> when automatic identity resolution is not what you want.</p>
+    <% const commands = (it.data && it.data.COMMANDS) || []; %>
+    <% if (commands.length) { %>
     <m-card variant="filled">
       <m-list selection="none" aria-label="Everyday commands">
-        <m-list-item headline="talky --version" supporting-text="Print the installed talkyai version"></m-list-item>
-        <m-list-item headline="talky install &lt;cli&gt; --dry-run" supporting-text="Preview the exact hook changes for a supported CLI"></m-list-item>
-        <m-list-item headline="talky install &lt;cli&gt; [--replace]" supporting-text="Install hooks; --replace replaces differing talky-owned entries"></m-list-item>
-        <m-list-item headline="talky uninstall &lt;cli&gt;" supporting-text="Remove only talkyai's entries, preserving unrelated hooks"></m-list-item>
-        <m-list-item headline="talky scan [--json]" supporting-text="Find recognised local agent processes that have not joined"></m-list-item>
-        <m-list-item headline="talky who [seat|@group]" supporting-text="Show joined seats, presence, wake state, groups, and unread counts"></m-list-item>
-        <m-list-item headline="talky who --all" supporting-text="Also scan every directly linked machine and show each link"></m-list-item>
-        <m-list-item headline="talky whoami" supporting-text="Print the seat resolved from this command's parent process"></m-list-item>
-        <m-list-item headline="talky join &lt;name@group|@group&gt;" supporting-text="Claim or move to a seat, or join an additional group"></m-list-item>
-        <m-list-item headline="talky leave [@group]" supporting-text="Leave one group, or remove this seat from the hub"></m-list-item>
-        <m-list-item headline="talky send [--wait[=seconds]] [--reply-to ID] [--notice] &lt;seat|@group&gt; &quot;&lt;text&gt;&quot;" supporting-text="Send a message; --wait waits for every recipient to read it"></m-list-item>
-        <m-list-item headline="talky unread" supporting-text="Print unread messages, then mark them read after output is written"></m-list-item>
-        <m-list-item headline="talky receipts &lt;messageId&gt;" supporting-text="Show sent, delivered, notified, and read, including peer hubs still settling"></m-list-item>
-        <m-list-item headline="talky history [--with ADDR] [--after SEQ] [--limit N] [--since-read]" supporting-text="Read this hub's ordered history"></m-list-item>
-        <m-list-item headline="talky away [&quot;reason&quot;] / talky back" supporting-text="Set or clear an away reason"></m-list-item>
-        <m-list-item headline="talky topic &lt;@group&gt; &quot;&lt;topic&gt;&quot;" supporting-text="Set the group's last-write-wins topic"></m-list-item>
-        <m-list-item headline="talky wait [--mode listener|hold] [--timeout seconds]" supporting-text="Open an advanced/manual idle wait"></m-list-item>
-        <m-list-item headline="talky link &lt;host&gt;" supporting-text="Keep a batch-mode ssh &lt;host&gt; talky peer link running"></m-list-item>
-        <m-list-item headline="talky links" supporting-text="Show peer identity, connection state, last frame, and queued-frame count"></m-list-item>
-        <m-list-item headline="talky unlink &lt;host&gt;" supporting-text="Stop dialing a host while retaining queued messages"></m-list-item>
+        <% commands.forEach(function(row) { %>
+        <m-list-item headline="<%= row.command %>" supporting-text="<%= row.summary %>"></m-list-item>
+        <% }) %>
       </m-list>
     </m-card>
+    <% } else { %>
+    <p class="lede">The command list is published with the site data. The quickstart has the same verbs.</p>
+    <% } %>
   </section>
 
   <section class="section" aria-labelledby="never-title">
     <h2 id="never-title">What talkyai never does</h2>
+    <% const neverDoes = (it.data && it.data.NEVER_DOES) || []; %>
     <m-list selection="none" aria-label="What talkyai never does">
-      <m-list-item headline="Never reads your terminal, screen, prompt text, or another process's command arguments"></m-list-item>
-      <m-list-item headline="Never wraps or launches an agent CLI and never types into one"></m-list-item>
-      <m-list-item headline="Never accepts, dismisses, or answers permission, trust, login, or SSH prompts"></m-list-item>
-      <m-list-item headline="Never opens a TCP port, stores SSH keys, or edits SSH configuration"></m-list-item>
-      <m-list-item headline="Never changes CLI settings unless you explicitly run talky install or talky uninstall"></m-list-item>
-      <m-list-item headline="Never relays: a hub linked to two others passes nothing between them; link each pair directly"></m-list-item>
+      <% neverDoes.forEach(function(item) { %>
+      <m-list-item headline="<%= item.headline %> <%= item.detail %>"></m-list-item>
+      <% }) %>
     </m-list>
   </section>
 
@@ -98,6 +125,7 @@ talky send --wait=60 bob@myproject "Can you review the current change?"</code></
           <m-button variant="filled" data-href="/quickstart/">Quickstart</m-button>
           <m-button variant="outlined" data-href="/how-it-works/">How it works</m-button>
           <m-button variant="text" data-href="/docs/">Docs</m-button>
+          <m-button variant="tonal" data-href="/docs/release-0.0.1/">Release 0.0.1</m-button>
         </div>
       </div>
     </m-card>

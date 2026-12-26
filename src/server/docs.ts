@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { posix, resolve } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
+import { dirname, posix, resolve } from 'node:path';
 import { Marked, type Tokens } from 'marked';
 import hljs from 'highlight.js';
 
@@ -7,8 +7,16 @@ export interface DocEntry { slug: string; title: string; href: string; summary: 
 export interface DocGroup { label: string; items: DocEntry[]; }
 export interface RenderedDoc { slug: string; title: string; href: string; summary: string; description: string; sourcePath: string; html: string; toc: { title: string; id: string }[]; prev: DocEntry | null; next: DocEntry | null; }
 
-/** The TalkyAI sources these pages render live from; override with TALKYAI_SRC. */
-const SRC_ROOT = process.env.TALKYAI_SRC || '/home/floor/repos/talkyai-src';
+/**
+ * Resolve the TalkyAI docs directory lazily: use TALKYAI_SRC when set (must be a trusted local
+ * directory because Marked permits raw HTML), otherwise fall back to the installed talkyai package.
+ */
+function resolveSrcRoot(): string {
+  if (process.env.TALKYAI_SRC) return process.env.TALKYAI_SRC;
+  return dirname(realpathSync(resolve(import.meta.dir, '../../node_modules/talkyai/package.json')));
+}
+
+const SRC_ROOT = resolveSrcRoot();
 
 interface DocSpec { slug: string; title: string; sourcePath: string; group: string; }
 
@@ -17,6 +25,7 @@ const DOC_SPECS: DocSpec[] = [
   { slug: 'quickstart', title: 'Quickstart', sourcePath: 'docs/quickstart.md', group: 'Guides' },
   { slug: 'clis', title: 'Measured CLIs', sourcePath: 'docs/clis.md', group: 'Guides' },
   { slug: 'interface', title: 'Shared Interface (v0)', sourcePath: 'INTERFACE.md', group: 'Guides' },
+  { slug: 'release-0.0.1', title: 'Release 0.0.1', sourcePath: 'docs/releases/0.0.1.md', group: 'Guides' },
   { slug: 'spec', title: 'v0 Contract & IRC Lineage', sourcePath: 'spec/README.md', group: 'Specification (v0)' },
   { slug: 'spec-addresses-groups', title: 'Addresses & Groups', sourcePath: 'spec/addresses-groups.md', group: 'Specification (v0)' },
   { slug: 'spec-messages', title: 'Messages & Notices', sourcePath: 'spec/messages.md', group: 'Specification (v0)' },
@@ -45,7 +54,7 @@ export function escapeHtml(value: string): string {
  * skipped so every spec page gets its own summary, and a rule list falls through to
  * its first rule description (minus the rule id).
  */
-function docSummary(source: string): string {
+function docSummary(source: string, slug: string): string {
   const clean = (block: string) => block.replace(/\s+/g, ' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*_]/g, '').trim();
   for (const raw of source.split(/\r?\n\s*\r?\n/)) {
     const block = raw.trim();
@@ -53,7 +62,10 @@ function docSummary(source: string): string {
     if (/^ {4}|\t/.test(raw)) continue;
     if (/^(#|```|<|\||>)/.test(block)) continue;
     let text = clean(block);
-    if (/^Part of the talky v0 contract\./.test(text)) continue;
+    const lines = block.split('\n');
+    if (lines.length > 1 && lines.every(line => /^[A-Za-z][A-Za-z-]*:\s/.test(line))) continue; // RFC-style metadata block (Status/Target/Baseline)
+    if (/^Part of the talky v0 contract(?:\s*\([^)]*\))?\./.test(text)) continue;
+    if (slug !== 'overview' && /^TalkyAI: the walkie-talkie for coding agents\./.test(text)) continue;
     if (/^[-*]\s/.test(block) || /^\d+\.\s/.test(block)) {
       text = text.replace(/^[-*]\s*/, '').replace(/^[A-Z]+-\d+\.\s*/, '');
       if (!text) continue;
@@ -88,7 +100,7 @@ export const DOC_LIST: DocEntry[] = DOC_SPECS.map(spec => ({
   slug: spec.slug,
   title: spec.title,
   href: `/docs/${spec.slug}/`,
-  summary: docSummary(readFileSync(resolve(SRC_ROOT, spec.sourcePath), 'utf8')),
+  summary: docSummary(readFileSync(resolve(SRC_ROOT, spec.sourcePath), 'utf8'), spec.slug),
   sourcePath: spec.sourcePath,
   group: spec.group,
 }));
@@ -128,11 +140,16 @@ export function renderDoc(slug: string): RenderedDoc | null {
         const local = /^([^#?]*\.md)(#.*)?$/.exec(href);
         if (local && !/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith('/')) {
           const target = posix.normalize(posix.join(posix.dirname(currentSource), local[1]!));
+          const fragment = local[2] ?? '';
           const targetSlug = slugBySource.get(target);
           if (targetSlug) {
-            const mapped = `/docs/${targetSlug}/${local[2] ?? ''}`;
+            const mapped = `/docs/${targetSlug}/${fragment}`;
             return `<a href="${escapeHtml(mapped)}"${token.title ? ` title="${escapeHtml(token.title)}"` : ''}>${this.parser.parseInline(token.tokens)}</a>`;
           }
+          // A source-tree markdown file with no docs page (e.g. spec/evidence/…) links
+          // to its file in the public repository, so no relative .md href remains.
+          const external = `https://github.com/floor/talkyai/blob/main/${target}${fragment}`;
+          return `<a href="${escapeHtml(external)}" target="_blank" rel="noopener noreferrer"${token.title ? ` title="${escapeHtml(token.title)}"` : ''}>${this.parser.parseInline(token.tokens)}</a>`;
         }
         return `<a href="${escapeHtml(href)}"${token.title ? ` title="${escapeHtml(token.title)}"` : ''}>${this.parser.parseInline(token.tokens)}</a>`;
       },

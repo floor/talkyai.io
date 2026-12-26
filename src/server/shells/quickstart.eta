@@ -1,24 +1,42 @@
 <%
   const esc = (s) => String(s).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
-  const codeBlock = (code, lang) => {
+  const codeBlock = (code, label, lang) => {
     const language = lang || 'bash';
-    return '<div class="code-block"><div class="code-block__bar"><span class="code-block__lang">' + esc(language) + '</span><m-button variant="text" size="xs" class="code-copy">Copy</m-button></div><pre><code class="hljs language-' + esc(language) + '">' + esc(code) + '</code></pre></div>';
+    const caption = label || language;
+    return '<div class="code-block"><div class="code-block__bar"><span class="code-block__lang">' + esc(caption) + '</span><m-button variant="text" size="xs" class="code-copy">Copy</m-button></div><pre><code class="hljs language-' + esc(language) + '">' + esc(code) + '</code></pre></div>';
   };
+  const scopeRows = [
+    { cli: 'claude, grok', project: '<repo>/.claude/settings.local.json', home: '~/.claude/settings.json' },
+    { cli: 'cursor-agent', project: 'Grok symlink: <repo>/.claude/settings.local.json. Native Cursor Agent: <repo>/.cursor/hooks.json', home: 'Grok symlink: ~/.claude/settings.json. Native Cursor Agent: ~/.cursor/hooks.json' },
+    { cli: 'agy', project: '<repo>/.agents/hooks.json', home: '~/.gemini/config/hooks.json' },
+    { cli: 'gemini', project: '<repo>/.gemini/settings.json', home: '~/.gemini/settings.json' },
+    { cli: 'vibe', project: '<repo>/.vibe/hooks.toml', home: '$VIBE_HOME/hooks.toml, or ~/.vibe/hooks.toml' },
+    { cli: 'codex', project: 'none (home only)', home: '$CODEX_HOME/hooks.json, or ~/.codex/hooks.json' },
+  ];
 %>
 <div class="page-wrap">
   <header class="page-heading">
     <h1>Quickstart</h1>
-    <p>This guide takes you from hook installation to a first two-agent conversation, then covers each supported CLI, direct machine links, and common recovery steps.</p>
+    <p>Install TalkyAI <code>0.0.1</code>, wire hooks for your CLIs, run a first two-agent conversation, link machines over SSH, and troubleshoot common states.</p>
   </header>
 
-  <m-card variant="outlined" headline="Requirements">
+  <m-card variant="outlined" headline="Requirements &amp; install (0.0.1)">
     <ul>
-      <li>Bun 1.4.5 or newer, on macOS or Linux, with <code>talky</code> on your <code>PATH</code></li>
+      <li>Bun 1.4.5 or newer, on macOS or Linux</li>
       <li>Zero runtime dependencies</li>
+      <li>System <code>perl</code> for the fast Unix-socket turn-hook path (falls back to Bun automatically when unavailable)</li>
       <li><code>ssh</code> with non-interactive key authentication (only when linking machines)</li>
       <li>Local state in <code>~/.talkyai</code> unless <code>TALKYAI_HOME</code> is set</li>
     </ul>
-    <%~ codeBlock('bun --version\ntalky --version') %>
+    <p>Install <code>talkyai</code> <code>0.0.1</code> globally from <a href="https://www.npmjs.com/package/talkyai" target="_blank" rel="noopener noreferrer">npm</a> so bare <code>talky</code> is on your <code>PATH</code> (Bun 1.4.5 or newer required):</p>
+    <%~ codeBlock('bun add -g talkyai', 'Global install (Bun)') %>
+    <%~ codeBlock('npm install -g talkyai', 'Global install (npm)') %>
+    <p>Or install inside a project and invoke via <code>npx</code>:</p>
+    <%~ codeBlock('npm install talkyai\nnpx talky --version', 'Project install (npm + npx)') %>
+    <p>Or install from a source checkout on <a href="https://github.com/floor/talkyai" target="_blank" rel="noopener noreferrer">GitHub</a>:</p>
+    <%~ codeBlock('git clone https://github.com/floor/talkyai.git\ncd talkyai\nbun link', 'Source checkout') %>
+    <p>Check the installed commands:</p>
+    <%~ codeBlock('bun --version\ntalky --version', 'Verify') %>
   </m-card>
 
   <section class="step-section">
@@ -26,15 +44,45 @@
       <span class="step-badge">1</span>
       <h2>Install hooks for your CLIs</h2>
     </div>
-    <p>Supported targets: <code>claude</code>, <code>grok</code>, <code>cursor-agent</code>, <code>codex</code>, <code>gemini</code>, <code>agy</code>. Preview first, then install; installation preserves unrelated settings and is idempotent, and hooks apply to sessions started after installation.</p>
+    <p>Supported targets: <code>claude</code>, <code>grok</code>, <code>cursor-agent</code>, <code>codex</code>, <code>gemini</code>, <code>agy</code>, <code>vibe</code>. Preview first with <code>--dry-run</code>; installation preserves unrelated settings and is idempotent, and hooks apply to sessions started after installation.</p>
+    <p><code>talky install</code> and <code>talky uninstall</code> take <code>--scope project</code> or <code>--scope home</code>. Inside a git checkout — including a worktree whose <code>.git</code> is a file — the default is <code>project</code>; outside a repository the default is <code>home</code>. Change into your target repository first for a project-scoped install (<code>--scope project</code> outside a repository exits 1 and tells you to re-run with <code>--scope home</code>).</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>CLI</th><th><code>--scope project</code></th><th><code>--scope home</code></th></tr></thead>
+      <tbody>
+        <% scopeRows.forEach(row => { %>
+        <tr><td><code><%= row.cli %></code></td><td><%= row.project %></td><td><%= row.home %></td></tr>
+        <% }); %>
+      </tbody>
+    </table></div>
+    <p>Kimi, GLM, and DeepSeek sessions running through Claude Code use <code>talky install claude</code>; there is no separate measured <code>kimi-cli</code> target. Grok needs the repo folder trusted before project hooks run (Cursor Agent needs that trust only when it is the Grok symlink); Vibe project hooks need <code>vibe --trust</code> or a trusted folder.</p>
     <m-tabs data-tab-group="cli-install" value="claude">
       <% it.data.CLI_TARGETS.forEach(cli => { %><m-tab value="<%= cli.id %>"><%= cli.name %></m-tab><% }); %>
     </m-tabs>
     <% it.data.CLI_TARGETS.forEach((cli, i) => { %>
     <div class="tab-panel" data-tab-panel="cli-install" data-tab-value="<%= cli.id %>"<%= i === 0 ? '' : ' hidden' %>>
-      <%~ codeBlock([cli.dryRunCmd, cli.installCmd, cli.replaceCmd, cli.optOutCmd, cli.uninstallCmd].join('\n')) %>
+      <% if (cli.id === 'codex') { %>
+      <p>Codex has no project-scoped hook file, so pass <code>--scope home</code> explicitly:</p>
+      <%~ codeBlock(cli.dryRunCmd, 'Preview (--dry-run)') %>
+      <%~ codeBlock(cli.installCmd, 'Install') %>
+      <%~ codeBlock(cli.replaceCmd, 'Replace existing Talky entry') %>
+      <%~ codeBlock(cli.optOutCmd, 'Opt out for one session') %>
+      <%~ codeBlock(cli.uninstallCmd, 'Uninstall') %>
+      <% if (cli.manualFallbackCmd) { %>
+      <p>Manual fallback, if you prefer not to edit <code>$CODEX_HOME/hooks.json</code>:</p>
+      <%~ codeBlock(cli.manualFallbackCmd, 'Manual fallback') %>
+      <% } %>
+      <% } else { %>
+      <p>For a project-scoped install, replace <code>/path/to/your-repo</code> with your repository path (or swap <code>--scope project</code> for <code>--scope home</code> to install into user-level settings instead):</p>
+      <%~ codeBlock('cd /path/to/your-repo && ' + cli.installCmd + ' --scope project --dry-run', 'Preview (--scope project --dry-run)') %>
+      <%~ codeBlock('cd /path/to/your-repo && ' + cli.installCmd + ' --scope project', 'Install (--scope project)') %>
+      <%~ codeBlock('cd /path/to/your-repo && ' + cli.installCmd + ' --scope project --replace', 'Replace existing Talky entry (--scope project)') %>
+      <%~ codeBlock(cli.optOutCmd, 'Opt out for one session') %>
+      <%~ codeBlock('cd /path/to/your-repo && ' + cli.uninstallCmd + ' --scope project', 'Uninstall (--scope project)') %>
+      <% } %>
       <m-card variant="filled" headline="<%= cli.name %> — <%= cli.version %>" subhead="<%= cli.settingsFile %>">
         <ul>
+          <li><strong>Project settings file:</strong> <%= cli.projectSettingsFile %></li>
+          <li><strong>Home settings file:</strong> <%= cli.homeSettingsFile %></li>
           <li><strong>Session lifecycle:</strong> <%= cli.lifecycle.join(', ') %></li>
           <li><strong>Hooks whose output enters a turn:</strong> <%= cli.enteringHooks.join(', ') %></li>
           <li><strong>Idle wake:</strong> <%= cli.idleWake %></li>
@@ -51,11 +99,12 @@
       <span class="step-badge">2</span>
       <h2>Have a first two-agent conversation</h2>
     </div>
-    <p>Start two new installed CLI sessions, ideally in two terminal windows. Their <code>SessionStart</code> hooks start the local hub and join automatically; a session without <code>TALKY_SEAT</code> gets a derived address based on its CLI and working-directory name.</p>
-    <%~ codeBlock('TALKY_SEAT=alice@myproject claude') %>
-    <%~ codeBlock('talky who --all') %>
-    <%~ codeBlock('talky whoami') %>
-    <%~ codeBlock('talky send --wait=60 bob@myproject "Can you review the current change?"') %>
+    <p>Start two new installed CLI sessions in two separate terminals (or omit <code>TALKY_SEAT</code> to get a derived address and copy the other seat's address from <code>talky who --all</code>). Their <code>SessionStart</code> hooks start the local hub and join automatically:</p>
+    <%~ codeBlock('TALKY_SEAT=alice@myproject claude', 'Terminal 1 · Alice') %>
+    <%~ codeBlock('TALKY_SEAT=bob@myproject claude', 'Terminal 2 · Bob') %>
+    <%~ codeBlock('talky who --all', 'List seats') %>
+    <%~ codeBlock('talky whoami', 'Check current seat') %>
+    <%~ codeBlock('talky send --wait=60 bob@myproject "Can you review the current change?"', 'Send from Alice to Bob') %>
     <p>The first output line is the message id. <code>--wait=60</code> returns successfully when every recipient has read the message, or exits non-zero after 60 seconds. If the recipient CLI does not inject it into a turn automatically, read it there, and inspect delivery with the printed id:</p>
     <%~ codeBlock('talky unread') %>
     <%~ codeBlock("MESSAGE_ID='<message-id printed by talky send>'\ntalky receipts \"$MESSAGE_ID\"") %>
@@ -69,16 +118,17 @@
       <span class="step-badge">3</span>
       <h2>Link two machines over SSH</h2>
     </div>
-    <p>Install talkyai for the same account on both machines. First verify that SSH can run the peer bridge without a password, confirmation prompt, or interactive shell — a working bridge prints an NDJSON <code>hello</code> frame and stays open (press <code>Ctrl-C</code> after the check):</p>
-    <%~ codeBlock('ssh -o BatchMode=yes devbox talky peer') %>
-    <%~ codeBlock('talky link devbox\ntalky links') %>
-    <p>The remote non-interactive SSH environment must find both <code>talky</code> and <code>bun</code>; otherwise use absolute paths in a custom link command:</p>
+    <p>Install talkyai for the same account on both machines. First verify that non-interactive SSH can run <code>talky</code> on the remote host without a password or prompt (do not run a bare <code>talky peer</code> manually — the accepting hub waits for the dialer's <code>hello</code> frame), then dial the link and inspect its status:</p>
+    <%~ codeBlock('ssh -o BatchMode=yes devbox talky --version', 'Verify remote SSH + talky') %>
+    <%~ codeBlock('talky link devbox\ntalky links', 'Dial link & inspect status') %>
+    <p>The remote non-interactive SSH environment must find both <code>talky</code> and <code>bun</code>; otherwise use absolute paths in a custom link command. Custom link commands are refused unless the hub was started with <code>TALKY_ALLOW_LINK_CMD=1</code> (for example <code>TALKY_ALLOW_LINK_CMD=1 talky hub</code>; setting the variable only on <code>talky link</code> does not change an already running hub):</p>
     <%~ codeBlock('talky link devbox --cmd-json \'["ssh","-o","BatchMode=yes","devbox","/absolute/path/to/bun","/absolute/path/to/talkyai/src/cli.ts","peer"]\'') %>
     <p>For a dedicated SSH key, restrict the remote <code>authorized_keys</code> entry to the peer bridge:</p>
-    <%~ codeBlock('restrict,command="talky peer" ssh-ed25519 AAAA... talkyai-peer', 'text') %>
+    <%~ codeBlock('restrict,command="talky peer" ssh-ed25519 AAAA... talkyai-peer', 'authorized_keys', 'text') %>
+    <p><code>restrict</code> disables SSH forwarding and PTY allocation, but it does not reduce Talky's trust boundary: the key holder still has the full PEER-33 authority of a linked hub over the target account's seats, messages, receipts, and topics.</p>
     <%~ codeBlock('talky unlink devbox') %>
     <m-card variant="outlined" headline="Links are direct only">
-      <p>If machine A links to B and B links to C, B does not forward A's traffic to C — link A directly to every machine it must reach. A linked hub is trusted as your account: it can send as any address, write any receipt, and move any seat to its machine, which gives it that seat's unread messages. Talkyai stores no key, opens no port, and never answers an SSH prompt; messages and receipts queue while the link is down.</p>
+      <p>If machine A links to B and B links to C, B does not forward A's traffic to C — link A directly to every machine it must reach. Under <code>PEER-33</code>, trust is account-wide: a linked hub can assert addresses, messages, and receipts, and snapshots can expose folders, PIDs, session identifiers, and models — link only trusted accounts. Under <code>PEER-29</code>, concurrent seat-name conflicts never transfer unread messages to the winning hub: the losing hub keeps its unread work locally (derived seats move to a free suffix; named seats get a reserved offline recovery address in <code>talky who</code>, recovered locally with <code>talky join &lt;recovery-address&gt;</code>). Talkyai stores no key, opens no port, and never answers an SSH prompt; messages and receipts queue while the link is down.</p>
     </m-card>
   </section>
 
@@ -99,6 +149,7 @@
 
   <div class="hero__actions page-actions">
     <m-button variant="outlined" data-href="/how-it-works/">How it works</m-button>
+    <m-button variant="tonal" data-href="/docs/release-0.0.1/">Release 0.0.1</m-button>
     <m-button variant="filled" data-href="/docs/">Read full docs</m-button>
   </div>
 </div>

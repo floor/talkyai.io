@@ -1,4 +1,4 @@
-// PM2 — talkyai.io local site. No public deploy; viewing is through an ssh tunnel.
+// PM2 — talkyai.io server.
 
 module.exports = {
   apps: [

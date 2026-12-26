@@ -5,6 +5,8 @@
 }
 
 .md {
+  min-width: 0;
+  width: 100%;
   max-width: 760px;
   overflow-wrap: anywhere;
 }
@@ -100,6 +102,11 @@
   padding: 32px 0 72px;
 }
 
+.document-layout > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .doc-toolbar {
   display: flex;
   align-items: center;
@@ -160,6 +167,8 @@
 }
 
 .table-wrap {
+  min-width: 0;
+  max-width: 100%;
   margin: 16px 0 24px;
   overflow-x: auto;
   border: 1px solid var(--mtrl-sys-color-outline-variant);
@@ -195,6 +204,8 @@
 }
 
 .code-block {
+  min-width: 0;
+  max-width: 100%;
   margin: 16px 0 24px;
   border: 1px solid var(--mtrl-sys-color-outline-variant);
   border-radius: 16px;
