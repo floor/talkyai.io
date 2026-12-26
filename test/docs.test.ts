@@ -269,4 +269,36 @@ describe('HTTP routes and 0.0.1 launch content', () => {
       expect(res.status, `GET ${asset}`).toBe(200);
     }
   });
+
+  test('the page head references only content-versioned stylesheets and scripts', async () => {
+    const request = (path: string) => handleRequest(new Request(`http://localhost${path}`));
+    const page = await request('/docs/spec-registry/');
+    expect(page.headers.get('cache-control')).toBe('no-cache');
+    const head = (await page.text()).split('</head>')[0]!;
+    const urls = [...head.matchAll(/<link rel="stylesheet" href="([^"]+)"|<script type="module" src="([^"]+)"/g)]
+      .map(match => match[1] ?? match[2]);
+    const assets = [
+      ['/dist/material/themes/ocean.css', 'ocean', 'css'],
+      ['/dist/material/elements/preupgrade.css', 'preupgrade', 'css'],
+      ['/dist/css/main.css', 'main', 'css'],
+      ['/dist/site.js', 'site', 'js'],
+    ] as const;
+    const expectedUrls: string[] = [];
+
+    for (const [path, name, extension] of assets) {
+      const alias = await request(path);
+      expect(alias.headers.get('cache-control')).toBe('no-cache');
+      const bytes = await alias.arrayBuffer();
+      const hash = Bun.CryptoHasher.hash('sha256', bytes, 'hex').slice(0, 16);
+      const url = `/dist/${name}.${hash}.${extension}`;
+      expectedUrls.push(url);
+
+      const asset = await request(url);
+      expect(asset.status).toBe(200);
+      expect(asset.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+      expect(await asset.arrayBuffer()).toEqual(bytes);
+    }
+
+    expect(urls).toEqual(expectedUrls);
+  });
 });

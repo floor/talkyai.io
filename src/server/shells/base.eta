@@ -13,10 +13,10 @@
   <script>
     (() => { let mode; try { mode = localStorage.getItem('talkyai-site-mode'); } catch {} document.documentElement.dataset.themeMode = mode === 'light' || mode === 'dark' ? mode : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; })();
   </script>
-  <link rel="stylesheet" href="/dist/material/themes/ocean.css" />
-  <link rel="stylesheet" href="/dist/material/elements/preupgrade.css" />
-  <link rel="stylesheet" href="/dist/css/main.css" />
-  <script type="module" src="/dist/site.js"></script>
+  <link rel="stylesheet" href="<%= it.pageAssets.theme %>" />
+  <link rel="stylesheet" href="<%= it.pageAssets.preupgrade %>" />
+  <link rel="stylesheet" href="<%= it.pageAssets.stylesheet %>" />
+  <script type="module" src="<%= it.pageAssets.script %>"></script>
 </head>
 <body class="<%= it.noSidebar ? 'no-sidebar' : '' %>">
   <a class="skip-link" href="#content">Skip to content</a>
