@@ -1,10 +1,13 @@
 import { Eta } from 'eta';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
+import { IMMUTABLE_CACHE, PAGE_ASSETS, VERSIONED_ASSET } from './src/server/assets';
 import type { DocGroup } from './src/server/docs';
 
 const root = resolve(import.meta.dir);
 const eta = new Eta({ views: resolve(root, 'src/server/shells'), cache: process.env.NODE_ENV === 'production' });
+const manifest = resolve(root, 'dist/asset-manifest.json');
+const pageAssets: typeof PAGE_ASSETS = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : PAGE_ASSETS;
 
 const commonHeaders = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' };
 const mime: Record<string, string> = {
@@ -48,12 +51,12 @@ async function importIfPresent<T>(relativePath: string): Promise<T | null> {
 
 const html = (body: string, status = 200) => new Response(body, {
   status,
-  headers: { ...commonHeaders, 'Content-Type': 'text/html; charset=utf-8' },
+  headers: { ...commonHeaders, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
 });
 
 function page(path: string, title: string, description: string, template: string, data: Record<string, unknown> = {}, noSidebar = false, docsNavigation = '', status = 200) {
   const content = eta.render(template, data);
-  return html(eta.render('base', { path, title, description, content, noSidebar, docsNavigation }), status);
+  return html(eta.render('base', { path, title, description, content, noSidebar, docsNavigation, pageAssets }), status);
 }
 
 function notFound(path: string) {
@@ -85,7 +88,8 @@ export async function handleRequest(request: Request): Promise<Response> {
     const file = Bun.file(filePath);
     if (!await file.exists()) return new Response('Not found', { status: 404 });
     const body = request.method === 'HEAD' ? null : file;
-    return new Response(body, { headers: { ...commonHeaders, 'Content-Type': mime[extname(filePath)]! } });
+    const cache = VERSIONED_ASSET.test(path) ? IMMUTABLE_CACHE : 'no-cache';
+    return new Response(body, { headers: { ...commonHeaders, 'Content-Type': mime[extname(filePath)]!, 'Cache-Control': cache } });
   }
 
   if (!path.endsWith('/')) {
