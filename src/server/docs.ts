@@ -1,6 +1,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, posix, resolve } from 'node:path';
 import { Marked, type Tokens } from 'marked';
+import { renderElement } from 'material/ssr';
 import hljs from 'highlight.js';
 
 export interface DocEntry { slug: string; title: string; href: string; summary: string; sourcePath: string; group: string; }
@@ -107,15 +108,22 @@ export const DOC_LIST: DocEntry[] = DOC_SPECS.map(spec => ({
 
 export const DOC_GROUPS: DocGroup[] = ['Guides', 'Specification (v0)'].map(label => ({ label, items: DOC_LIST.filter(entry => entry.group === label) }));
 
-/** The source file the link renderer resolves relative links against, set by renderDoc. */
-let currentSource = '';
+export function renderDocsNavigation(path: string): string {
+  const overview = '<m-drawer-item href="/docs/" value="/docs/">Documentation</m-drawer-item>';
+  const items = DOC_GROUPS.map(({ label, items }) =>
+    `<m-drawer-item type="section">${escapeHtml(label)}</m-drawer-item>`
+    + items.map(({ href, title }) => `<m-drawer-item href="${escapeHtml(href)}" value="${escapeHtml(href)}">${escapeHtml(title)}</m-drawer-item>`).join('')
+  ).join('');
+  return renderElement('m-drawer', { class: 'docs-drawer', open: true, dense: true, value: path, 'aria-label': 'Documentation' }, overview + items);
+}
 
 export function renderDoc(slug: string): RenderedDoc | null {
   const index = DOC_LIST.findIndex(entry => entry.slug === slug);
   if (index === -1) return null;
   const entry = DOC_LIST[index]!;
   const source = readFileSync(resolve(SRC_ROOT, entry.sourcePath), 'utf8');
-  currentSource = entry.sourcePath;
+  const fallbackTableLabel = escapeHtml(entry.title);
+  let tableLabel = fallbackTableLabel;
   const toc: { title: string; id: string }[] = [];
   const headingId = headingIds();
   const parser = new Marked();
@@ -125,12 +133,16 @@ export function renderDoc(slug: string): RenderedDoc | null {
         const rawLang = (token.lang ?? '').trim().split(/\s+/)[0]?.toLowerCase() ?? '';
         const language = codeLanguage(token.lang);
         const body = language ? hljs.highlight(token.text, { language }).value : escapeHtml(token.text);
-        return `<div class="code-block"><div class="code-block__bar"><span class="code-block__lang">${escapeHtml(rawLang || 'text')}</span><m-button variant="text" size="xs" class="code-copy">Copy</m-button></div><pre><code class="hljs${language ? ` language-${language}` : ''}">${body}</code></pre></div>\n`;
+        const label = rawLang || 'text';
+        return `<div class="code-block"><div class="code-block__bar"><span class="code-block__lang">${escapeHtml(label)}</span><m-button variant="text" size="xs" class="code-copy">Copy</m-button></div><pre tabindex="0" role="group" aria-label="${escapeHtml(label)} code"><code class="hljs${language ? ` language-${language}` : ''}">${body}</code></pre></div>\n`;
       },
       heading(this: { parser: { parseInline: (tokens: Tokens.Generic[]) => string } }, token: Tokens.Heading) {
         const { title, id } = headingId(token.text);
         if (token.depth === 2) toc.push({ title, id });
-        return `<h${token.depth} id="${id}">${this.parser.parseInline(token.tokens)}</h${token.depth}>\n`;
+        const heading = this.parser.parseInline(token.tokens);
+        // Keep escaped text from the rendered heading when dropping its inline markup.
+        tableLabel = heading.replace(/<[^>]*>/g, '').trim().replaceAll('"', '&quot;') || fallbackTableLabel;
+        return `<h${token.depth} id="${id}">${heading}</h${token.depth}>\n`;
       },
       link(this: { parser: { parseInline: (tokens: Tokens.Generic[]) => string } }, token: Tokens.Link) {
         const href = token.href;
@@ -139,7 +151,7 @@ export function renderDoc(slug: string): RenderedDoc | null {
         // A relative link to a markdown file of the source tree becomes that document's page.
         const local = /^([^#?]*\.md)(#.*)?$/.exec(href);
         if (local && !/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith('/')) {
-          const target = posix.normalize(posix.join(posix.dirname(currentSource), local[1]!));
+          const target = posix.normalize(posix.join(posix.dirname(entry.sourcePath), local[1]!));
           const fragment = local[2] ?? '';
           const targetSlug = slugBySource.get(target);
           if (targetSlug) {
@@ -155,10 +167,11 @@ export function renderDoc(slug: string): RenderedDoc | null {
       },
       table(this: { parser: { parseInline: (tokens: Tokens.Generic[]) => string } }, token: Tokens.Table) {
         const align = (value: 'center' | 'left' | 'right' | null) => (value ? ` style="text-align:${value}"` : '');
-        const cell = (item: Tokens.TableCell, tag: 'th' | 'td') => `<${tag}${align(item.align)}>${this.parser.parseInline(item.tokens)}</${tag}>`;
+        const cell = (item: Tokens.TableCell, tag: 'th' | 'td') => `<${tag}${tag === 'th' ? ' scope="col"' : ''}${align(item.align)}>${this.parser.parseInline(item.tokens)}</${tag}>`;
         const head = `<tr>${token.header.map(item => cell(item, 'th')).join('')}</tr>`;
         const body = token.rows.map(row => `<tr>${row.map(item => cell(item, 'td')).join('')}</tr>`).join('');
-        return `<div class="table-wrap"><table><thead>${head}</thead><tbody>${body}</tbody></table></div>\n`;
+        const idColumn = /^id$/i.test(token.header[0]?.text.trim() ?? '');
+        return `<div class="md-table" tabindex="0" role="region" aria-label="${tableLabel}"><table${idColumn ? ' class="md-table__ids"' : ''}><thead>${head}</thead><tbody>${body}</tbody></table></div>\n`;
       },
     },
   });

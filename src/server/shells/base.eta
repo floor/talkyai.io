@@ -34,24 +34,17 @@
   </div></header>
   <button id="overlay" class="overlay" type="button" aria-label="Close navigation" hidden></button>
   <div class="layout">
-    <nav class="sidebar" id="sidebar" aria-label="<%= it.noSidebar ? 'Site' : 'Documentation' %>">
-      <div class="sidebar__group mobile-navigation">
+    <div class="sidebar" id="sidebar">
+      <nav class="mobile-navigation" aria-label="Site">
         <div class="sidebar__label">Site</div>
         <a class="sidebar__link" href="/quickstart/">Quickstart</a>
         <a class="sidebar__link" href="/how-it-works/">How it works</a>
         <a class="sidebar__link" href="/docs/">Docs</a>
         <a class="sidebar__link" href="https://github.com/floor/talkyai" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a class="sidebar__link" href="https://www.npmjs.com/package/talkyai" target="_blank" rel="noopener noreferrer">npm</a>
-      </div>
-      <% (it.sidebarGroups || []).forEach(function(group) { %>
-      <div class="sidebar__group">
-        <div class="sidebar__label"><%= group.label %></div>
-        <% group.items.forEach(function(item) { %>
-        <a class="sidebar__link <%= it.path === item.href ? 'sidebar__link--active' : '' %>" href="<%= item.href %>" <% if (it.path === item.href) { %>aria-current="page"<% } %>><%= item.title || item.name %></a>
-        <% }) %>
-      </div>
-      <% }) %>
-    </nav>
+      </nav>
+      <%~ it.docsNavigation %>
+    </div>
     <main class="content" id="content" tabindex="-1"><%~ it.content %></main>
   </div>
   <footer class="site-footer">

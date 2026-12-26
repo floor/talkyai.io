@@ -102,11 +102,25 @@ describe('docs pipeline', () => {
     expect(quickstart.html).toContain('class="code-block"');
     expect(quickstart.html).toContain('class="code-copy"');
     expect(quickstart.html).toContain('language-bash');
+    expect(quickstart.html).toContain('<pre tabindex="0" role="group" aria-label="sh code">');
   });
 
-  test('tables are wrapped for mobile scrolling', () => {
-    const clis = renderDoc('clis')!;
-    expect(clis.html).toContain('<div class="table-wrap"><table>');
+  test('spec tables are keyboard-focusable regions named by their heading', () => {
+    for (const [slug, heading] of [
+      ['spec-receipts', 'Receipts'], ['spec-presence', 'Presence'], ['spec-registry', 'The registry'],
+    ] as const) {
+      const doc = renderDoc(slug)!;
+      expect(doc.html).toContain(`<div class="md-table" tabindex="0" role="region" aria-label="${heading}">`);
+      expect(doc.html).toContain('<table class="md-table__ids">');
+      expect(doc.html).toContain('<th scope="col">Id</th>');
+    }
+  });
+
+  test('the docs drawer renders the current page as a native link before upgrade', async () => {
+    const response = await handleRequest(new Request('http://localhost/docs/spec-presence/'));
+    const body = await response.text();
+    expect(body).toContain('<m-drawer aria-label="Documentation"');
+    expect(body).toMatch(/<a part="item"[^>]*aria-current="page"[^>]*href="\/docs\/spec-presence\/"/);
   });
 });
 

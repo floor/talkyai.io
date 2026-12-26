@@ -4,6 +4,7 @@ import 'material/elements/css/list';
 import 'material/elements/css/chips';
 import 'material/elements/css/tabs';
 import 'material/elements/css/divider';
+import 'material/elements/css/drawer';
 import 'material/elements/css/icon-button';
 import 'material/elements/css/snackbar';
 import 'material/elements/css/badge';
@@ -13,6 +14,7 @@ import {
   defineCard,
   defineChips,
   defineDivider,
+  defineDrawer,
   defineIconButton,
   defineList,
   defineSnackbar,
@@ -25,6 +27,7 @@ defineList();
 defineChips();
 defineTabs();
 defineDivider();
+defineDrawer();
 defineIconButton();
 defineSnackbar();
 defineBadge();
@@ -51,14 +54,17 @@ themeToggle?.addEventListener('click', () => {
 const hamburger = document.querySelector<HTMLElement>('#hamburger');
 const sidebar = document.querySelector<HTMLElement>('#sidebar');
 const overlay = document.querySelector<HTMLButtonElement>('#overlay');
+const docsDrawer = sidebar?.querySelector('m-drawer');
 const mobile = matchMedia('(max-width: 720px)');
 
 function setMenu(open: boolean, restoreFocus = false) {
   sidebar?.classList.toggle('sidebar--open', open);
+  docsDrawer?.toggleAttribute('dense', !mobile.matches);
   hamburger?.setAttribute('aria-expanded', String(open));
   hamburger?.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
   if (sidebar) sidebar.inert = mobile.matches && !open;
   if (overlay) overlay.hidden = !open;
+  if (open) sidebar?.querySelector<HTMLElement>('.mobile-navigation a')?.focus();
   if (restoreFocus) hamburger?.focus();
 }
 
